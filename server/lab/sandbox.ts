@@ -22,7 +22,7 @@ export async function readSource(s: Sandbox, state: LabRecord, path: string, max
   return bytes.toString("utf8");
 }
 export async function scanCopy(s: Sandbox, state: LabRecord, scope?: LabScan): Promise<LabScan> {
-  const tree = await s.runCommand("git", ["ls-tree", "-r", "-l", "HEAD"]);
+  const tree = await s.runCommand("git", ["-C", repositoryRoot(state), "ls-tree", "-r", "-l", "HEAD"]);
   const output = await tree.stdout();
   if (tree.exitCode || output.length > 300_000) throw new Error("Repository tree unavailable or too large.");
   const candidates = output.trim().split("\n").flatMap(line => {
@@ -51,7 +51,7 @@ export async function replayPatch(s: Sandbox, state: LabRecord) {
   if (Buffer.byteLength(changed) > 120_000) throw new Error("Patched source exceeds scan limit.");
   await s.writeFiles([{path:`${repositoryRoot(state)}/${state.targetPath}`,content:Buffer.from(changed)}]);
   if (await readSource(s,state,state.targetPath) !== changed) throw new Error("Patch write verification failed.");
-  const result = await s.runCommand("git", ["diff","--no-ext-diff","--no-textconv","--",state.targetPath]);
+  const result = await s.runCommand("git", ["-C",repositoryRoot(state),"diff","--no-ext-diff","--no-textconv","--",state.targetPath]);
   const diff = await result.stdout();
   if (result.exitCode || !diff.trim() || diff.length > 50_000) throw new Error("Patch diff could not be verified.");
   return diff;
@@ -59,7 +59,7 @@ export async function replayPatch(s: Sandbox, state: LabRecord) {
 export async function validateCopy(s: Sandbox,state: LabRecord) {
   // No repository-controlled process runs with internet access. Installation
   // uses the public registry only, with scripts disabled and zero app secrets.
-  const tree = await s.runCommand("git",["ls-tree","HEAD","package.json","package-lock.json",".npmrc"]);
+  const tree = await s.runCommand("git",["-C",repositoryRoot(state),"ls-tree","HEAD","package.json","package-lock.json",".npmrc"]);
   const listed = await tree.stdout();
   if (tree.exitCode || !/^100(?:644|755) blob .*\tpackage\.json$/m.test(listed) || !/^100(?:644|755) blob .*\tpackage-lock\.json$/m.test(listed) || /\t\.npmrc$/m.test(listed)) {
     state.commands.push({label:"Build preflight",exitCode:null,output:"Unsupported project: root npm package.json and package-lock.json required; custom .npmrc is not allowed.",milliseconds:0}); return;
@@ -71,7 +71,7 @@ export async function validateCopy(s: Sandbox,state: LabRecord) {
   const run = async (label:string,args:string[]) => {
     const start = Date.now();
     try {
-      const result = await s.runCommand("timeout", ["35s","npm",...args]);
+      const result = await s.runCommand("timeout", ["35s","npm","--prefix",repositoryRoot(state),...args]);
       const output = (await result.stdout()) + "\n" + (await result.stderr());
       state.commands.push({label,exitCode:result.exitCode,output:output.slice(-8000),milliseconds:Date.now()-start});
       return result.exitCode === 0;
