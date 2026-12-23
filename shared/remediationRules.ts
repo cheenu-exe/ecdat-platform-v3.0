@@ -38,12 +38,53 @@ export function strategyForFinding(finding: { algorithm: string; cryptoRole: str
 
 type RuleInput = { path: string; source: string; algorithm: string; strategy: MigrationStrategy };
 
+
+/**
+ * Recognizes a bounded Java signature-helper pair, not an arbitrary RSA
+ * protocol. Requires a role-review strategy permitting ML-DSA-65 or an
+ * explicitly pure ML-DSA-65 target. Never substitutes a hybrid strategy.
+ */
+function javaSignaturePatch(input: RuleInput): LabPatch | null {
+  if (!/\.java$/i.test(input.path) || !/^RSA(?:[- ]\d+)?$/i.test(input.algorithm)) return null;
+  const target=input.strategy.target;
+  if (!(/ML-DSA-65/i.test(target) && (/confirm actual use/i.test(target) || /^ML-DSA-65\b/i.test(target)))) return null;
+  const source=input.source;
+  if (!["KeyPair","KeyPairGenerator","Signature"].every(name=>new RegExp("^import java\\.security\\."+name+";","m").test(source))) return null;
+  // The matched helper bodies must have no additional statements or control
+  // flow. A separate key consumer, encryption call or provider choice
+  // makes this rule ineligible.
+  const generator=/^[ \t]*public static KeyPair (\w+)\(\) throws Exception\s*\{\s*KeyPairGenerator (\w+)\s*=\s*KeyPairGenerator\.getInstance\("RSA"\);\s*\2\.initialize\((?:2048|3072|4096)\);\s*return \2\.generateKeyPair\(\);\s*\}/gm;
+  const signer=/^[ \t]*public static byte\[\] (\w+)\(byte\[\] (\w+),\s*java\.security\.PrivateKey (\w+)\) throws Exception\s*\{\s*Signature (\w+)\s*=\s*Signature\.getInstance\("SHA(?:256|384|512)withRSA"\);\s*\4\.initSign\(\3\);\s*\4\.update\(\2\);\s*return \4\.sign\(\);\s*\}/gm;
+  const keys=Array.from(source.matchAll(generator)), signatures=Array.from(source.matchAll(signer));
+  if (keys.length!==1 || signatures.length!==1) return null;
+  const key=keys[0]!,sig=signatures[0]!;
+  const start=key.index!,end=sig.index!+sig[0].length;
+  if (sig.index!<start+key[0].length) return null;
+  const between=source.slice(start+key[0].length,sig.index);
+  if (between.replace(/\/\/[^\r\n]*/g,"").trim()) return null;
+  const outside=source.slice(0,start)+source.slice(end);
+  // Reject visible extra RSA operations or calls to the selected helpers.
+  if (/\bRSA\b|withRSA|RSAPrivateKey|RSAPublicKey|RSAKey|OAEP|RSASSA/i.test(outside.replace(/\/\/[^\r\n]*/g,""))) return null;
+  if ([key[1],sig[1]].some(name=>new RegExp("\\b"+name+"\\s*\\(").test(outside))) return null;
+  const before=source.slice(start,end);
+  const after=key[0].replace('getInstance("RSA")','getInstance("ML-DSA-65")').replace(/^[ \t]*\w+\.initialize\((?:2048|3072|4096)\);[ \t]*\r?\n/m,"").replace(/\b\w+\.initialize\((?:2048|3072|4096)\);\s*/,"")
+    +between+sig[0].replace(/getInstance\("SHA(?:256|384|512)withRSA"\)/,'getInstance("ML-DSA-65")');
+  if (before===after || /getInstance\("RSA"\)|withRSA"/.test(after)) return null;
+  return {
+    path:input.path,before,after,
+    rationale:"The Java source contains one adjacent RSA key-generation and signature helper pair. The role is signing, so this isolated candidate implements the planner's ML-DSA-65 signature branch with the JDK provider. The key generation and signing calls are changed together.",
+    caveats:"Requires JDK 24+ with ML-DSA support. This is a pure signature prototype, not a hybrid cutover. Existing RSA keys, verifiers, signed data and external callers are not interchangeable; review them and validate key generation, signing, verification, interoperability and rollback before deployment. Java project build/test execution may be unsupported in this lab.",
+  };
+}
+
 /**
  * Conservative deterministic rules. A rule must match exactly one known source
- * construct. Unmatched PQC migrations are delegated to the AI fallback for a
- * proposal, never silently rewritten.
+ * construct. Unmatched migrations can receive a manually authored or explicitly opted-in
+ * AI proposal; they are never silently rewritten.
  */
 export function deterministicPatch(input: RuleInput): LabPatch | null {
+  const javaRule=javaSignaturePatch(input);
+  if(javaRule) return javaRule;
   const algorithm = input.algorithm.toLowerCase();
   const rules: Array<{ matches: RegExp; replacement: string; label: string }> = [
     { matches: /\bcreateHash\((['"])sha-?1\1\)/g, replacement: 'createHash("sha256")', label: "Node.js SHA-1 to SHA-256 hash-agility rule" },

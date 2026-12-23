@@ -17,7 +17,7 @@ export function parseLabPatch(raw: string, path: string, source: string): LabPat
   if (!allowedPatchPath(path)) throw new Error("Only the selected regular source file can be edited.");
   const value = edit.parse(JSON.parse(raw));
   const start = source.indexOf(value.before);
-  if (start < 0 || source.indexOf(value.before, start + 1) !== -1 || value.before === value.after) throw new Error("AI proposal must identify one unique existing source fragment and make a real change.");
+  if (start < 0 || source.indexOf(value.before, start + 1) !== -1 || value.before === value.after) throw new Error("The proposal must identify one unique existing source fragment and make a real change.");
   if (!value.after.trim()) throw new Error("Removing code without a replacement is not an accepted remediation.");
   return { path, ...value };
 }
