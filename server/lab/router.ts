@@ -10,7 +10,8 @@ import { getDb } from "../db";
 import { getScanDetail } from "../ecdat";
 import { invokeGeminiAnalyst } from "../_core/gemini";
 import { parsePublicGitHubRepository } from "../scanners/repositoryScanner";
-import { allowedPatchPath, parseLabPatch } from "./patchPolicy";\nimport { deterministicPatch, strategyForFinding } from "../../shared/remediationRules";
+import { allowedPatchPath, parseLabPatch } from "./patchPolicy";
+import { deterministicPatch, strategyForFinding } from "../../shared/remediationRules";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 
 const uid = () => randomUUID().replaceAll("-","");
