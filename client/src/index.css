@@ -835,3 +835,38 @@ input[type="checkbox"]:not([aria-hidden="true"]):not(.ecdat-checkbox):indetermin
   .ecdat-checkbox { border-color: ButtonText; }
   .ecdat-checkbox:is([data-state="checked"],[data-state="indeterminate"]) { color: HighlightText; background: Highlight; forced-color-adjust: none; }
 }
+
+/* Verification evidence: actual before/after quantities and bounded verdict. */
+.ecdat-verification { display: grid; gap: 18px; min-width: 0; }
+.ecdat-verification h3 { font-size: 23px; font-weight: 650; letter-spacing: -.025em; color: var(--ws-text); line-height: 1.25; }
+.ecdat-verification header > p { margin-top: 5px; }
+.ecdat-verification-table-wrap { border: 1px solid var(--ws-line); border-radius: 8px; overflow-x: auto; }
+.ecdat-verification-table { width: 100%; min-width: 450px; border-collapse: collapse; text-align: left; }
+.ecdat-verification-table thead { background: var(--ws-raised); color: var(--ws-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+.ecdat-verification-table th, .ecdat-verification-table td { padding: 10px 13px; border-bottom: 1px solid var(--ws-line); }
+.ecdat-verification-table thead th { font-weight: 600; }
+.ecdat-verification-table tbody th { width: 43%; font-size: 13px; font-weight: 500; color: var(--ws-text); }
+.ecdat-verification-table td { width: 28.5%; font-size: 12px; color: var(--ws-text); font-family: ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap: anywhere; }
+.ecdat-verification-table tbody tr:last-child > * { border-bottom: 0; }
+.ecdat-verification-table tbody tr:hover { background: color-mix(in srgb, var(--ws-raised) 55%, var(--ws-panel)); }
+.ecdat-verification-table td[data-tone="positive"] { color: var(--ws-low); }
+.ecdat-verification-table td[data-tone="warning"] { color: var(--ws-medium); }
+.ecdat-verification-table td[data-tone="danger"] { color: var(--ws-critical); }
+.ecdat-verification-table td[data-tone="muted"] { color: var(--ws-muted); }
+.ecdat-verification-chart { display: grid; gap: 12px; }
+.ecdat-verification-chart-heading { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: baseline; }
+.ecdat-verification-chart-heading h4 { color: var(--ws-text); font-size: 16px; font-weight: 600; }
+.ecdat-verification-bar-row { display: grid; grid-template-columns: 58px minmax(0,1fr) 30px; gap: 12px; align-items: center; color: var(--ws-muted); font-size: 13px; }
+.ecdat-verification-track { height: 28px; border-radius: 6px; background: var(--ws-raised); overflow: hidden; }
+.ecdat-verification-fill { height: 100%; border-radius: 6px; background: var(--ws-muted); }
+.ecdat-verification-fill[data-tone="before"] { background: linear-gradient(90deg,#ef476f,#b91c3c); }
+.ecdat-verification-fill[data-tone="after-good"] { background: linear-gradient(90deg,#087f5b,#10b981); }
+.ecdat-verification-fill[data-tone="after-review"] { background: var(--ws-medium); }
+.ecdat-verification-bar-row strong { color: var(--ws-text); text-align: right; font-family: ui-monospace,monospace; }
+.ecdat-verification-verdict { display: flex; gap: 12px; align-items: flex-start; border: 1px solid color-mix(in srgb,var(--ws-medium) 20%,var(--ws-line)); background: color-mix(in srgb,var(--ws-medium) 7%,var(--ws-panel)); border-radius: 8px; padding: 13px; color: var(--ws-medium); }
+.ecdat-verification-verdict[data-verdict="improved"] { color: var(--ws-low); border-color: color-mix(in srgb,var(--ws-low) 25%,var(--ws-line)); background: color-mix(in srgb,var(--ws-low) 8%,var(--ws-panel)); }
+.ecdat-verification-verdict[data-verdict="pending"] { color: var(--ws-muted); border-color: var(--ws-line); background: var(--ws-raised); }
+.ecdat-verification-verdict strong { display: block; font-weight: 600; font-size: 14px; }
+.ecdat-verification-verdict p { margin-top: 4px; font-size: 12px; color: var(--ws-muted); }
+.ecdat-verification-id { overflow-wrap: anywhere; font-family: ui-monospace,monospace; }
+@media(max-width:600px) { .ecdat-verification { gap: 14px; } .ecdat-verification h3 { font-size: 19px; } .ecdat-verification-table th,.ecdat-verification-table td { padding: 9px 10px; } .ecdat-verification-track { height: 22px; } }
