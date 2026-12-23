@@ -252,7 +252,8 @@ export function analyzeRepositoryFiles(repository: PublicGitHubRepository, branc
     const applicableRules = [...STATIC_RULES, ...CONFIG_RULES];
     for (const rule of applicableRules) {
       if (!rule.extensions.includes(extension)) continue;
-      const analysisContent = maskComments(file.content, extension);\n      const match = rule.expression.exec(analysisContent);
+      const analysisContent = maskComments(file.content, extension);
+      const match = rule.expression.exec(analysisContent);
       if (!match || match.index === undefined) continue;
       const identity = `${file.path}:${rule.id}`;
       if (seen.has(identity)) continue;
