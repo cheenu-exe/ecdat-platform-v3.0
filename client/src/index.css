@@ -323,9 +323,13 @@ body:has(.sih-demo-sidebar) {
 }
 
 .sih-demo-brand { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; }
-.sih-demo-brand-mark, .sih-demo-boot-mark { display: grid; place-items: center; border: 1px solid #fdc448; border-radius: 6px; background: linear-gradient(135deg, #fc4c1f, #df3003); color: #fff; box-shadow: 0 0 0 4px rgba(252,76,31,.08), 0 10px 28px rgba(252,76,31,.22); }
+.ecdat-logo-mark { display: block; object-fit: contain; }
+.ecdat-logo-wordmark { display: block; height: auto; object-fit: contain; }
+.sih-demo-brand-mark, .sih-demo-boot-mark { display: grid; place-items: center; flex: none; }
+.sih-demo-brand-mark img, .sih-demo-boot-mark img, .ecdat-auth-mark img { width: 100%; height: 100%; }
 .sih-demo-brand-mark { width: 42px; height: 42px; }
-.sih-demo-brand-name { display: block; color: #fff; font-family: "Space Grotesk", sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.sih-demo-brand-name { width: 112px; max-width: 100%; height: auto; }
+.group[data-collapsible="icon"] .sih-demo-brand-mark { width: 32px; height: 32px; }
 .sih-demo-brand-subtitle { display: block; margin-top: 5px; color: #fdc448; font-family: "DM Mono", monospace; font-size: 9px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .sih-demo-sidebar-content { box-sizing: border-box; padding: 14px 10px !important; }
 .sih-demo-mission { position: relative; box-sizing: border-box; display: flex; width: 100%; min-height: 104px; flex-direction: column; align-items: flex-start; justify-content: flex-start; overflow: hidden; margin: 0 0 20px; border: 1px solid rgba(252,76,31,.38); border-radius: 8px; padding: 13px; background: linear-gradient(135deg, rgba(252,76,31,.16), rgba(253,196,72,.045)); }
@@ -418,7 +422,7 @@ body:has(.sih-demo-sidebar) {
 
 html:not(.dark) [data-sidebar="sidebar"].sih-demo-sidebar { background: linear-gradient(180deg, #fff9f5, #f2eee9) !important; border-color: rgba(223,48,3,.22) !important; }
 html:not(.dark) .sih-demo-sidebar-header { background: linear-gradient(125deg, rgba(252,76,31,.18), transparent 62%); }
-html:not(.dark) .sih-demo-brand-name { color: #211b18; }
+html:not(.dark) .sih-demo-sidebar .ecdat-logo-wordmark, html:not(.dark) .sih-demo-mobile-header .ecdat-logo-wordmark { filter: brightness(0); }
 html:not(.dark) .sih-demo-mission { background: linear-gradient(135deg, rgba(252,76,31,.15), rgba(253,196,72,.14)); }
 html:not(.dark) .sih-demo-main::before { background-image: linear-gradient(rgba(71,45,30,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(71,45,30,.055) 1px, transparent 1px), linear-gradient(180deg, rgba(252,76,31,.12), transparent 22%); }
 html:not(.dark) .sih-demo-main .observatory-page-header { background: linear-gradient(100deg, #ffffff, #fffaf7 68%, #ffe8dc); border-color: rgba(223,48,3,.35); }

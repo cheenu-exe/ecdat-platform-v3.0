@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Compass, Loader2, LockKeyhole } from "lucide-react";
+import { ArrowRight, Loader2, LockKeyhole } from "lucide-react";
 import { startLogin } from "@/const";
 import { supabase } from "@/lib/supabase";
+import { EcdatMark, EcdatWordmark } from "@/components/EcdatLogo";
 import "./SignIn.css";
 
 type SignInProps = {
@@ -55,8 +56,8 @@ export default function SignIn({ loading, verificationError, onRetry }: SignInPr
   return (
     <main className="ecdat-auth">
       <header className="ecdat-auth-brand">
-        <span className="ecdat-auth-mark"><Compass size={25} strokeWidth={2.6} /></span>
-        <span><strong>ECDAT</strong><small>Cryptographic intelligence</small></span>
+        <span className="ecdat-auth-mark"><EcdatMark decorative /></span>
+        <span><EcdatWordmark className="ecdat-auth-wordmark" /><small>Cryptographic intelligence</small></span>
       </header>
       <div className="ecdat-auth-content">
         <section className="ecdat-auth-intro">

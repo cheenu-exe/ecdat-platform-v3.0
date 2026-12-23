@@ -21,9 +21,9 @@
   mask-image: radial-gradient(ellipse at 70% 40%, #000, transparent 78%);
 }
 .ecdat-auth-brand { display: flex; align-items: center; gap: 13px; width: fit-content; }
-.ecdat-auth-brand strong { display: block; font: 700 26px/1.05 "Space Grotesk", sans-serif; letter-spacing: -.055em; }
+.ecdat-auth-wordmark { width: 145px; height: auto; display: block; }
 .ecdat-auth-brand small { display: block; font: 600 10px/1.6 "DM Mono", monospace; color: #fdc448; text-transform: uppercase; letter-spacing: .15em; margin-top: 5px; }
-.ecdat-auth-mark { display: grid; place-items:center; width: 49px; height: 49px; border-radius: 12px; color: #fff; background: linear-gradient(140deg,#ff972f,#fc4c1f 65%,#b82a0b); border: 1px solid #ffab64; box-shadow: 0 0 24px #fc4c1f40; }
+.ecdat-auth-mark { display: grid; place-items:center; width: 56px; height: 56px; flex: none; }
 .ecdat-auth-content { width: min(1160px,100%); margin: auto; padding: 64px 0; display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0, .85fr); align-items: center; gap: clamp(40px,7vw,112px); }
 .ecdat-auth-kicker { display: flex; align-items: center; gap: 9px; color: #fdc448; font: 600 11px/1.65 "DM Mono",monospace; text-transform: uppercase; letter-spacing: .13em; }
 .ecdat-auth-kicker span { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #fc4c1f; box-shadow: 0 0 12px #fc4c1f; }

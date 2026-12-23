@@ -1,3 +1,4 @@
+import { EcdatMark } from "@/components/EcdatLogo";
 import { useMemo, useState } from "react";
 import { ArrowRight, Filter, FlaskConical, ShieldAlert } from "lucide-react";
 import { useRoute } from "wouter";
@@ -34,11 +35,11 @@ export default function RemediationQueue() {
 
   return <div className="mx-auto max-w-6xl space-y-6 pb-24">
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-      <div>
+      <div className="flex items-center gap-3"><EcdatMark decorative className="h-12 w-12 shrink-0" /><div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-100/70">Prioritized action list</p>
         <h1 className="mt-2 font-display text-3xl font-semibold text-white">Remediation Queue <span className="font-mono text-lg text-slate-500">— {scanId.toUpperCase()}</span></h1>
         <p className="mt-2 text-sm text-slate-400">Findings are ordered by ECDAT risk priority. Opening a Lab creates a scoped, browser-local demonstration workspace only.</p>
-      </div>
+      </div></div>
       <div className="flex items-center gap-2"><Filter className="h-4 w-4 text-slate-500" /><span className="text-xs text-slate-500">Sorted by quantum risk score</span></div>
     </header>
 

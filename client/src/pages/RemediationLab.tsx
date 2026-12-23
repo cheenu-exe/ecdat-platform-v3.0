@@ -1,3 +1,4 @@
+import { EcdatMark } from "@/components/EcdatLogo";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -104,7 +105,7 @@ export default function RemediationLab({ initialRoute, standalone = false, onExi
 
   return <div className="mx-auto max-w-[1560px] pb-28">
     <header className="mb-4 flex flex-col gap-4 rounded-3xl border border-white/[0.08] bg-[#091423]/95 p-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex min-w-0 items-center gap-3"><Button variant="outline" size="sm" onClick={exitLab} className="border-white/10 bg-white/[0.025] text-slate-300"><ArrowLeft className="h-4 w-4" />{standalone ? "Close Lab" : "ECDAT Findings"}</Button><div className="min-w-0"><h1 className="font-display text-xl font-semibold text-white">Remediation Lab</h1><p className="truncate text-[11px] uppercase tracking-[0.14em] text-slate-500">Evidence <span className="px-1 text-slate-700">→</span> Change <span className="px-1 text-slate-700">→</span> Proof</p></div></div>
+      <div className="flex min-w-0 items-center gap-3"><Button variant="outline" size="sm" onClick={exitLab} className="border-white/10 bg-white/[0.025] text-slate-300"><ArrowLeft className="h-4 w-4" />{standalone ? "Close Lab" : "ECDAT Findings"}</Button><EcdatMark decorative className="h-10 w-10 shrink-0" /><div className="min-w-0"><h1 className="font-display text-xl font-semibold text-white">Remediation Lab</h1><p className="truncate text-[11px] uppercase tracking-[0.14em] text-slate-500">Evidence <span className="px-1 text-slate-700">→</span> Change <span className="px-1 text-slate-700">→</span> Proof</p></div></div>
       <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-white/10 bg-white/[0.025] px-3 py-1.5 font-mono text-xs text-slate-400">Workspace: {context.workspaceId}</span><Button variant="outline" size="sm" onClick={() => setMode((current) => current === "demo" ? "live" : "demo")} className="border-cyan-200/20 bg-cyan-300/[0.05] text-cyan-100">{mode === "demo" ? "Demo mode" : "Live evidence view"}<ChevronDown className="h-3.5 w-3.5" /></Button><Button size="sm" onClick={() => setExportOpen((current) => !current)} className="bg-cyan-200 text-[#072033] hover:bg-cyan-100"><Download className="h-3.5 w-3.5" />Export plan</Button></div>
     </header>
 

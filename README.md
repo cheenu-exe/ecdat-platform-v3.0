@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="client/public/brand/ecdat-mark.webp" alt="ECDAT logo" width="112" />
+
 # ECDAT
 ### Enterprise Cryptographic Discovery & Analysis Tool
 
