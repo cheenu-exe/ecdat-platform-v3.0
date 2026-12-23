@@ -5,7 +5,7 @@ import AuthGate from "./AuthGate";
 const mock = vi.hoisted(() => ({ useAuth: vi.fn() }));
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: mock.useAuth }));
 vi.mock("../pages/SignIn", () => ({
-  default: ({ loading, verificationError }: { loading?: boolean; verificationError?: boolean }) =>
+  default: ({ loading, verificationError }: { loading?: boolean; verificationError?: string }) =>
     <div>{loading ? "Verifying session" : verificationError ? "Verification error" : "Sign in to ECDAT"}</div>,
 }));
 

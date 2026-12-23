@@ -6,8 +6,20 @@ import "./SignIn.css";
 
 type SignInProps = {
   loading?: boolean;
-  verificationError?: boolean;
+  verificationError?: string;
   onRetry: () => void;
+};
+
+const verificationMessages: Record<string, string> = {
+  AUTH_CONFIG: "The server's Supabase configuration is missing or invalid.",
+  AUTH_TOKEN: "Your session was rejected. Sign in again and confirm that the frontend and server use the same Supabase project.",
+  AUTH_SERVICE: "The server could not verify the session with Supabase. Please retry or check the server's Supabase configuration.",
+  AUTH_HANDOFF: "A browser session exists, but the backend did not recognize it. Retry verification or sign in again.",
+  DB_CONFIG: "Google authentication succeeded, but DATABASE_URL is missing or is not a PostgreSQL connection URI.",
+  DB_SCHEMA: "Google authentication succeeded, but the ECDAT database schema is missing or incompatible. Run the PostgreSQL migration.",
+  DB_CREDENTIALS: "Google authentication succeeded, but the database credentials or permissions were rejected.",
+  DB_CONNECTION: "Google authentication succeeded, but the server could not connect to PostgreSQL.",
+  DB_PROFILE: "Google authentication succeeded, but your workspace profile could not be loaded or created. Check the database setup.",
 };
 
 export default function SignIn({ loading, verificationError, onRetry }: SignInProps) {
@@ -37,6 +49,8 @@ export default function SignIn({ loading, verificationError, onRetry }: SignInPr
   }
 
   const unableToVerify = !loading && (verificationError || hasSession);
+  const knownIssue = verificationError && Object.hasOwn(verificationMessages, verificationError) ? verificationError : !verificationError && hasSession ? "AUTH_HANDOFF" : undefined;
+  const verificationMessage = knownIssue ? verificationMessages[knownIssue] : "Your workspace session could not be verified. Check your connection or contact the workspace administrator.";
 
   return (
     <main className="ecdat-auth">
@@ -59,7 +73,7 @@ export default function SignIn({ loading, verificationError, onRetry }: SignInPr
             <div className="ecdat-auth-status" role="status"><Loader2 className="ecdat-auth-spin" size={19} /> Verifying your session…</div>
           ) : (
             <>
-              {unableToVerify && <div className="ecdat-auth-alert" role="alert">Your workspace session could not be verified. Check your connection or contact the workspace administrator.<button className="ecdat-auth-retry" onClick={onRetry}>Retry verification</button></div>}
+              {unableToVerify && <div className="ecdat-auth-alert" role="alert">{verificationMessage}{knownIssue && <small className="block mt-2">Error code: {knownIssue}</small>}<button className="ecdat-auth-retry" onClick={onRetry}>Retry verification</button></div>}
               {!unableToVerify && callbackFailed && <div className="ecdat-auth-alert" role="alert">Google sign-in was not completed. Please try again.</div>}
               {!supabase && <div className="ecdat-auth-alert" role="alert">Google sign-in is not configured. Contact the workspace administrator.</div>}
               <button className="ecdat-auth-google" disabled={starting || !supabase} onClick={handleLogin}>

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { getUser: mocks.getUser } }) }));
 vi.mock("../db", () => ({ upsertUser: mocks.upsertUser, getUserByOpenId: mocks.getUserByOpenId }));
-vi.mock("./env", () => ({ ENV: { supabaseUrl: "https://example.supabase.co", supabasePublishableKey: "publishable", adminEmail: "admin@example.com" } }));
+vi.mock("./env", () => ({ ENV: { supabaseUrl: "https://example.supabase.co", supabasePublishableKey: "publishable", adminEmail: "admin@example.com", databaseUrl: "postgresql://test:placeholder@localhost/postgres" } }));
 import { createContext } from "./context";
 
 const options = (authorization?: string) => ({ req: { headers: { authorization } }, res: {} }) as CreateExpressContextOptions;
@@ -17,7 +17,7 @@ const profile = { id: 1, openId: identity.id, name: "Test User", email: identity
 
 describe("Supabase authentication", () => {
   beforeEach(() => vi.resetAllMocks());
-  it("preserves anonymous previews without contacting Supabase", async () => {
+  it("allows anonymous identity checks without contacting Supabase", async () => {
     expect((await createContext(options())).user).toBeNull();
     expect(mocks.getUser).not.toHaveBeenCalled();
   });
@@ -39,9 +39,16 @@ describe("Supabase authentication", () => {
     await createContext(options("Bearer token"));
     expect(mocks.upsertUser).toHaveBeenCalledWith(expect.objectContaining({ role: "user" }));
   });
+  it("reports missing schema without exposing driver details", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: identity }, error: null });
+    mocks.getUserByOpenId.mockRejectedValue({ cause: { code: "42P01", message: "sensitive driver details" } });
+    const ctx = await createContext(options("Bearer token"));
+    expect(ctx).toMatchObject({ user: null, authIssue: "DB_SCHEMA" });
+    expect(JSON.stringify(ctx)).not.toContain("sensitive driver details");
+  });
   it("fails closed if the profile database is unavailable", async () => {
     mocks.getUser.mockResolvedValue({ data: { user: identity }, error: null });
     mocks.getUserByOpenId.mockRejectedValue(new Error("database unavailable"));
-    expect((await createContext(options("Bearer token"))).user).toBeNull();
+    expect(await createContext(options("Bearer token"))).toMatchObject({ user: null, authIssue: "DB_PROFILE" });
   });
 });

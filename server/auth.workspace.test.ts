@@ -9,6 +9,11 @@ describe("Workspace authentication", () => {
   it("allows the anonymous identity check needed by sign-in", async () => {
     expect(await appRouter.createCaller(guest).auth.me()).toBeNull();
   });
+  it("returns only a safe authentication failure code", async () => {
+    const caller = appRouter.createCaller({ ...guest, authIssue: "DB_SCHEMA" });
+    await expect(caller.auth.me()).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: "DB_SCHEMA" });
+    await expect(caller.ecdat.scans()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
   it("rejects anonymous requests to all previously public workspace endpoints", async () => {
     const caller = appRouter.createCaller(guest);
     await expect(caller.ecdat.scenarioCatalog()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
