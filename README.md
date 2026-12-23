@@ -1,84 +1,95 @@
+<div align="center">
+
 # ECDAT
 ### Enterprise Cryptographic Discovery & Analysis Tool
 
-**Discover cryptography. Understand exposure. Plan the transition to post-quantum security.**
+**Discover cryptography. Understand exposure. Prepare for the post-quantum transition.**
 
-ECDAT is a cryptographic discovery and assessment platform designed to help teams identify cryptographic assets, understand potential risks, explore dependencies, and build a structured migration roadmap toward post-quantum cryptography (PQC).
+A cryptographic discovery and assessment platform that helps teams identify cryptographic assets, understand potential exposure, explore dependencies, and plan a migration toward post-quantum cryptography (PQC).
 
-**Live application:** https://ecdat-platform-v3-0.vercel.app
+[**Launch ECDAT**](https://ecdat-platform-v3-0.vercel.app) · [**Try the Demo Repository**](https://github.com/cheenu-exe/crypto-vulnerable-test) · [**View Source**](https://github.com/cheenu-exe/ecdat-platform-v3.0)
 
----
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Overview
-
-Cryptography is often distributed across application code, dependencies, services, and infrastructure. Before an organization can modernize its cryptographic systems, it needs visibility into what is present, where it may be used, and which components should be reviewed first.
-
-ECDAT brings discovery, assessment, dependency exploration, and migration planning into one workspace.
-
-## Key capabilities
-
-### Cryptographic discovery
-Analyze a public GitHub repository to identify cryptographic indicators in supported source files, dependency manifests, and configuration files. Explore detected algorithms, libraries, and related assets in a consolidated inventory.
-
-### Cryptographic Bill of Materials (CBOM)
-Review discovered cryptographic components in an organized inventory. Search, filter, and inspect findings with supporting evidence and assessment context.
-
-### Risk assessment
-Prioritize observations using risk classifications and configurable planning assumptions, including data lifetime, migration duration, and the anticipated quantum-threat planning horizon.
-
-### Harvest Now, Decrypt Later (HNDL) assessment
-Highlight potentially sensitive information that could remain valuable long enough to warrant consideration of future cryptographic threats.
-
-### Dependency graph
-Explore relationships between discovered assets, libraries, algorithms, and components. Use the graph to understand observed dependencies and identify areas that may deserve closer investigation.
-
-### Post-quantum readiness
-Review potential quantum-vulnerable findings and assess candidate post-quantum or hybrid approaches as part of a migration strategy.
-
-### Migration roadmap
-Organize findings into priority groups and indicative migration waves. Use the roadmap to structure investigation, planning, and implementation work.
-
-### Remediation workspace
-Review findings through a guided remediation workflow, record decisions, and organize follow-up actions.
-
-### Reports and evidence exports
-Generate assessment summaries and export CBOM-oriented results for further review and documentation.
-
-### AI Crypto Analyst
-Use an AI-assisted analysis experience to explore findings, relationships, recommendations, and assessment assumptions from the active workspace.
+</div>
 
 ---
 
-## Demo repository
+## Why ECDAT?
 
-Use the intentionally vulnerable test repository below to evaluate ECDAT's cryptographic discovery and assessment workflow. It contains sample implementations and dependency/configuration indicators designed to exercise the scanner.
+Cryptography is spread across source code, dependencies, and configuration files. That makes it difficult to answer basic but important questions:
 
-**Demo test repository:** https://github.com/cheenu-exe/crypto-vulnerable-test
+- Which cryptographic algorithms and libraries are present?
+- Where are potentially quantum-vulnerable components used?
+- Which findings deserve attention first?
+- What could be affected by a cryptographic change?
+- How can a post-quantum migration be planned?
 
-To try it:
-1. Open the live ECDAT application.
-2. Copy the demo repository URL above.
-3. Submit the URL in the repository scan workflow.
-4. Review the detected assets, findings, risk assessment, and migration views.
+ECDAT brings these questions into one assessment workflow.
 
-**Important:** The demo repository is deliberately vulnerable and exists only for scanner testing. Do not deploy or reuse its code in production.
+## Explore the platform
 
----
+| Capability | What it helps you do |
+|---|---|
+| **Cryptographic Discovery** | Identify cryptographic indicators in source files, dependencies, and configuration. |
+| **Cryptographic Bill of Materials (CBOM)** | Review detected algorithms, libraries, and assets in a structured inventory. |
+| **Risk Assessment** | Prioritize findings using risk classifications and planning assumptions. |
+| **HNDL Assessment** | Highlight data that may remain sensitive long enough to warrant future-threat consideration. |
+| **Dependency Graph** | Explore relationships between cryptographic assets, libraries, and components. |
+| **Post-Quantum Readiness** | Review potential quantum-vulnerable findings and candidate post-quantum or hybrid approaches. |
+| **Migration Roadmap** | Organize findings into priorities and indicative migration waves. |
+| **Remediation Workspace** | Review findings, record decisions, and organize follow-up actions. |
+| **Reports & Exports** | Generate assessment summaries and export CBOM-oriented results. |
+| **AI Crypto Analyst** | Explore findings, relationships, recommendations, and assessment assumptions with AI assistance. |
 
-## How it works
+## See it in action
 
-1. **Start an assessment** — choose an example scenario or submit a public GitHub repository.
-2. **Discover cryptographic indicators** — review the assets and evidence identified during analysis.
-3. **Assess exposure** — examine risk classifications, quantum-vulnerability indicators, and HNDL considerations.
-4. **Explore dependencies** — use the relationship graph to understand connections between discovered components.
-5. **Plan migration** — review candidate approaches, prioritize findings, and organize migration waves.
-6. **Report progress** — produce assessment summaries and export findings for further review.
+<div align="center">
 
----
+### Start with a repository
 
-## Supported repository analysis
+Submit a public GitHub repository and let ECDAT inspect supported source files, dependency manifests, and configuration files for cryptographic indicators.
 
-ECDAT currently recognizes cryptographic indicators across selected files in:
+**[Open the live application →](https://ecdat-platform-v3-0.vercel.app)**
+
+</div>
+
+### Try the intentionally vulnerable demo
+
+The companion test repository contains deliberately vulnerable cryptographic examples and dependency/configuration indicators designed to exercise ECDAT's scanner.
+
+<div align="center">
+
+[**Open crypto-vulnerable-test →**](https://github.com/cheenu-exe/crypto-vulnerable-test)
+
+</div>
+
+**Quick demo**
+
+1. Open the [ECDAT application](https://ecdat-platform-v3-0.vercel.app).
+2. Copy the URL of the [demo test repository](https://github.com/cheenu-exe/crypto-vulnerable-test).
+3. Submit the repository URL in the scan workflow.
+4. Review the discovered assets, findings, risk assessment, and migration views.
+
+> [!WARNING]
+> The demo repository is intentionally vulnerable and exists only for testing ECDAT. Do not deploy, reuse, or treat its code as production-ready.
+
+## How the workflow fits together
+
+```mermaid
+flowchart TD
+    A[Choose a sample scenario or GitHub repository] --> B[Discover cryptographic indicators]
+    B --> C[Review CBOM and evidence]
+    C --> D[Assess risk and HNDL considerations]
+    D --> E[Explore component relationships]
+    E --> F[Prioritize findings]
+    F --> G[Plan migration waves]
+    G --> H[Export assessment results]
+```
+
+## Supported analysis
+
+ECDAT currently recognizes cryptographic indicators across selected files in the following languages:
 
 | Language | File types |
 |---|---|
@@ -89,15 +100,13 @@ ECDAT currently recognizes cryptographic indicators across selected files in:
 | C / C++ | `.c`, `.h`, `.cpp`, `.hpp` |
 | Rust | `.rs` |
 
-It also inspects selected dependency manifests and configuration files, such as package manifests, build files, container definitions, and application configuration.
+It also inspects selected dependency manifests and configuration files, including package manifests, build files, container definitions, and application configuration.
 
 Coverage depends on the files and patterns recognized by the current analyzer.
 
----
-
 ## Understanding the results
 
-ECDAT is designed to support investigation and planning. Its results should be interpreted with the following distinctions in mind:
+ECDAT is intended to support investigation and planning. Keep these limitations in mind:
 
 - A detected pattern is an indicator that requires validation, not proof of active runtime use.
 - A declared dependency may not be used by the application.
@@ -106,50 +115,38 @@ ECDAT is designed to support investigation and planning. Its results should be i
 - Risk levels, HNDL indicators, readiness scores, and migration estimates depend on assumptions and available evidence.
 - Suggested post-quantum approaches require engineering validation for compatibility, interoperability, performance, and applicable standards.
 
-ECDAT does not claim to certify compliance, guarantee security, or automatically remediate production systems.
-
----
+ECDAT does not certify compliance, guarantee security, or automatically remediate production systems.
 
 ## Example assessment scenarios
 
-ECDAT includes illustrative scenarios to help explore its assessment workflows:
+Explore the assessment workflow with illustrative scenarios:
 
 - Python web application
 - Java enterprise service
 - Container microservices
 - Compliance-heavy system
 
-Example scenarios are demonstration data. They should not be treated as findings from a real organization.
+These scenarios use demonstration data and should not be interpreted as findings from a real organization.
 
----
+## Project direction
 
-## Project goals
+ECDAT aims to make cryptographic modernization more structured and evidence-oriented:
 
-ECDAT aims to make cryptographic modernization more structured and evidence-oriented by helping teams:
-
-- Build visibility into cryptographic assets.
+- Improve visibility into cryptographic assets.
 - Identify components that may need further security review.
 - Understand relationships and potential areas of impact.
 - Evaluate post-quantum migration considerations.
 - Prioritize work through actionable assessment views.
 - Communicate findings through clear reports and exports.
 
----
+## Feedback & contributions
 
-## Current scope
+Found a bug, have an idea, or want to improve cryptographic discovery and migration planning? Contributions and feedback are welcome.
 
-ECDAT is an evolving project. Repository analysis is currently static and bounded; it does not execute submitted code or perform live infrastructure discovery. The remediation experience supports guided review and planning rather than automatically changing source code, certificates, keys, or deployed systems.
-
----
-
-## Feedback and contributions
-
-Feedback, bug reports, and ideas for improving cryptographic discovery and migration planning are welcome.
-
-**Repository:** https://github.com/cheenu-exe/ecdat-platform-v3.0
-
----
+- **Project repository:** [cheenu-exe/ecdat-platform-v3.0](https://github.com/cheenu-exe/ecdat-platform-v3.0)
+- **Demo repository:** [cheenu-exe/crypto-vulnerable-test](https://github.com/cheenu-exe/crypto-vulnerable-test)
+- **Live application:** [ecdat-platform-v3-0.vercel.app](https://ecdat-platform-v3-0.vercel.app)
 
 ## License
 
-See the repository's license information for applicable usage and distribution terms.
+ECDAT is released under the [MIT License](LICENSE).
