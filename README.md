@@ -481,4 +481,4 @@ Before opening a pull request:
 
 ## License
 
-This repository declares the **MIT License** in `package.json`. See the repository's license file for the complete terms.
+The `package.json` metadata declares `MIT`. A standalone `LICENSE` file was not present in the repository tree when this README was prepared; add one if you intend to distribute the project under MIT terms.
