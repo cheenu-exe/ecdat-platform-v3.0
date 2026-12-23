@@ -10,7 +10,7 @@ import { getDb } from "../db";
 import { getScanDetail } from "../ecdat";
 import { invokeGeminiAnalyst } from "../_core/gemini";
 import { parsePublicGitHubRepository } from "../scanners/repositoryScanner";
-import { allowedPatchPath, parseLabPatch } from "./patchPolicy";
+import { allowedPatchPath, parseLabPatch } from "./patchPolicy";\nimport { deterministicPatch, strategyForFinding } from "../../shared/remediationRules";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 
 const uid = () => randomUUID().replaceAll("-","");
@@ -93,7 +93,7 @@ export const labRouter=router({
       if(existing)return safeJob(existing);
       const jobs=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.createdAt,new Date(Date.now()-86400000))));
       if(jobs.length>=3)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Daily lab limit: three jobs."});
-      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",commands:[],attempts:0}}).returning();
+      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...strategyForFinding(finding),approved:false},commands:[],attempts:0}}).returning();
       return safeJob(job!);
     });
   }),
@@ -105,7 +105,7 @@ export const labRouter=router({
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
       const [job]=await tx.select().from(ecdatLabJobs).where(owned).for("update");
       if(!job)throw new TRPCError({code:"NOT_FOUND"});
-      if(nextLabStage(job.state.stage)!==input.stage || (input.stage==="patch" && input.approve!==true))throw new TRPCError({code:"BAD_REQUEST",message:"Complete the preceding stage and explicitly approve the patch."});
+      if(nextLabStage(job.state.stage)!==input.stage || ((input.stage==="plan" || input.stage==="patch") && input.approve!==true))throw new TRPCError({code:"BAD_REQUEST",message:"Complete the preceding stage and explicitly approve the migration strategy or exact patch."});
       if((job.state.attempts??0)>=14)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Lab action limit reached."});
       const active=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),eq(ecdatLabJobs.busy,true),gte(ecdatLabJobs.updatedAt,new Date(Date.now()-300000))));
       if(active.length)throw new TRPCError({code:"CONFLICT",message:"A lab action is already running."});
