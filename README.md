@@ -49,6 +49,22 @@ Use an AI-assisted analysis experience to explore findings, relationships, recom
 
 ---
 
+## Demo repository
+
+Use the intentionally vulnerable test repository below to evaluate ECDAT's cryptographic discovery and assessment workflow. It contains sample implementations and dependency/configuration indicators designed to exercise the scanner.
+
+**Demo test repository:** https://github.com/cheenu-exe/crypto-vulnerable-test
+
+To try it:
+1. Open the live ECDAT application.
+2. Copy the demo repository URL above.
+3. Submit the URL in the repository scan workflow.
+4. Review the detected assets, findings, risk assessment, and migration views.
+
+**Important:** The demo repository is deliberately vulnerable and exists only for scanner testing. Do not deploy or reuse its code in production.
+
+---
+
 ## How it works
 
 1. **Start an assessment** — choose an example scenario or submit a public GitHub repository.
