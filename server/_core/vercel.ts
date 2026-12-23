@@ -3,7 +3,6 @@ import express, { type Request, type Response, type NextFunction } from "express
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { ENV } from "./env";
 
 // Vercel invokes this app per request; do not bind a listening port.
 const app = express();
@@ -18,14 +17,7 @@ app.use(
   "/api/trpc",
   createExpressMiddleware({
     router: appRouter,
-    createContext: opts => {
-      // Public preview queries do not require legacy Manus credentials.
-      // Never grant access to protected procedures without a verified user.
-      if (!ENV.cookieSecret || !ENV.appId || !ENV.oAuthServerUrl) {
-        return { req: opts.req, res: opts.res, user: null };
-      }
-      return createContext(opts);
-    },
+    createContext,
   }),
 );
 

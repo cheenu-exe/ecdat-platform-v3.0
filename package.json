@@ -10,9 +10,11 @@
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
-    "db:push": "drizzle-kit generate && drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
     "build:api": "esbuild server/_core/vercel.ts --platform=node --packages=external --bundle --format=esm --outfile=build/vercel-trpc.mjs",
-    "vercel-build": "pnpm run build:api"
+    "vercel-build": "pnpm run build:api",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",
@@ -83,7 +85,9 @@
     "three": "^0.185.1",
     "vaul": "^1.1.2",
     "wouter": "^3.3.5",
-    "zod": "^4.1.12"
+    "zod": "^4.1.12",
+    "@supabase/supabase-js": "^2.49.4",
+    "postgres": "^3.4.7"
   },
   "devDependencies": {
     "@builder.io/vite-plugin-jsx-loc": "^0.1.1",
