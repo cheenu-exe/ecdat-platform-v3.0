@@ -74,17 +74,14 @@ The companion test repository contains deliberately vulnerable cryptographic exa
 > [!WARNING]
 > The demo repository is intentionally vulnerable and exists only for testing ECDAT. Do not deploy, reuse, or treat its code as production-ready.
 
-## How the workflow fits together
+## How it works
 
 ```mermaid
-flowchart TD
-    A[Choose a sample scenario or GitHub repository] --> B[Discover cryptographic indicators]
-    B --> C[Review CBOM and evidence]
-    C --> D[Assess risk and HNDL considerations]
-    D --> E[Explore component relationships]
-    E --> F[Prioritize findings]
-    F --> G[Plan migration waves]
-    G --> H[Export assessment results]
+flowchart LR
+    A[Scan repository] --> B[Discover & assess]
+    B --> C[Explore dependencies]
+    C --> D[Plan migration]
+    D --> E[Export report]
 ```
 
 ## Supported analysis
