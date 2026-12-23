@@ -1,0 +1,58 @@
+.ecdat-auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(24px, 4vw, 64px);
+  color: #f7f7f7;
+  background: radial-gradient(ellipse at 84% 18%, #382014 0%, transparent 37%), radial-gradient(ellipse at 12% 95%, #27100a 0%, transparent 42%), #090909;
+}
+.ecdat-auth::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 70% 40%, #000, transparent 78%);
+}
+.ecdat-auth-brand { display: flex; align-items: center; gap: 13px; width: fit-content; }
+.ecdat-auth-brand strong { display: block; font: 700 26px/1.05 "Space Grotesk", sans-serif; letter-spacing: -.055em; }
+.ecdat-auth-brand small { display: block; font: 600 10px/1.6 "DM Mono", monospace; color: #fdc448; text-transform: uppercase; letter-spacing: .15em; margin-top: 5px; }
+.ecdat-auth-mark { display: grid; place-items:center; width: 49px; height: 49px; border-radius: 12px; color: #fff; background: linear-gradient(140deg,#ff972f,#fc4c1f 65%,#b82a0b); border: 1px solid #ffab64; box-shadow: 0 0 24px #fc4c1f40; }
+.ecdat-auth-content { width: min(1160px,100%); margin: auto; padding: 64px 0; display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0, .85fr); align-items: center; gap: clamp(40px,7vw,112px); }
+.ecdat-auth-kicker { display: flex; align-items: center; gap: 9px; color: #fdc448; font: 600 11px/1.65 "DM Mono",monospace; text-transform: uppercase; letter-spacing: .13em; }
+.ecdat-auth-kicker span { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #fc4c1f; box-shadow: 0 0 12px #fc4c1f; }
+.ecdat-auth-intro h1 { margin: 23px 0 24px; font: 700 clamp(45px, 6.2vw, 86px)/.99 "Space Grotesk", sans-serif; letter-spacing: -.065em; }
+.ecdat-auth-intro h1 em { color: #ff7943; font-style: normal; }
+.ecdat-auth-intro p { max-width: 480px; color: #b0a7a1; font-size: 16px; line-height: 1.85; }
+.ecdat-auth-labels { display:flex; flex-wrap:wrap; gap: 24px; margin-top: 34px; padding-top: 22px; border-top: 1px solid #ffffff16; max-width: 480px; color: #d8bfa7; font: 500 11px/1.5 "DM Mono",monospace; letter-spacing: .16em; text-transform: uppercase; }
+.ecdat-auth-panel { padding: clamp(24px,4vw,42px); border: 1px solid #76513b; border-radius: 22px; background: linear-gradient(145deg,#211b18,#151515 60%); box-shadow: 0 25px 90px #0007; position: relative; }
+.ecdat-auth-panel::before { content: ""; position:absolute; top:-1px; left:22px; right:22px; height:1px; background:linear-gradient(90deg,transparent,#fc4c1f,#fdc448,transparent); }
+.ecdat-auth-lock { width: 51px; height: 51px; display:grid; place-items:center; border-radius: 13px; background: #fc4c1f16; border:1px solid #fc4c1f50; color:#ff9a68; margin-bottom: 25px; }
+.ecdat-auth-panel h2 { font: 700 clamp(25px,3.2vw,33px)/1.15 "Space Grotesk", sans-serif; letter-spacing: -.04em; margin: 0 0 12px; }
+.ecdat-auth-panel p { color:#bbb2ac; font-size:14px; line-height:1.7; margin:0 0 27px; }
+.ecdat-auth-google { display:flex; align-items:center; gap:12px; width:100%; justify-content: space-between; min-height: 53px; background:#fff; color:#222; border:1px solid #e7e7e7; border-radius:9px; font-size:14px; font-weight:700; padding: 12px 15px; }
+.ecdat-auth-google:hover:not(:disabled) { background:#fff0e5; border-color:#ffaf80; }
+.ecdat-auth-google:disabled { opacity:.6; cursor:not-allowed; }
+.ecdat-auth-google-letter { font: 700 21px Arial,sans-serif; color:#4285f4; }
+.ecdat-auth-note { display:flex; align-items:center; gap:8px; margin-top:23px; padding-top:19px; border-top:1px solid #ffffff14; font-size:12px; color:#aaa3a0; }
+.ecdat-auth-note svg { flex:none; color:#fdc448; }
+.ecdat-auth-status { min-height:53px; display:flex; gap:10px; align-items:center; color:#fdc448; font-size:14px; }
+.ecdat-auth-alert { padding:12px; border:1px solid #fc4c1f55; border-radius:8px; margin:0 0 16px; color:#ffc6ab; background:#fc4c1f0f; font-size:13px; line-height:1.55; }
+.ecdat-auth-retry { display:block; color:#fdc448; text-decoration:underline; margin-top:8px; }
+.ecdat-auth-footer { font: 500 11px/1.5 "DM Mono",monospace; color:#938981; letter-spacing:.06em; }
+.ecdat-auth-footer span { color:#fc4c1f; }
+.ecdat-auth-spin { animation: ecdat-auth-spin 1s linear infinite; }
+@keyframes ecdat-auth-spin { to { transform:rotate(360deg); } }
+@media (max-width: 760px) {
+  .ecdat-auth-content { grid-template-columns:1fr; gap:36px; padding:48px 0; max-width:540px; }
+  .ecdat-auth-intro h1 { margin: 17px 0 16px; font-size:clamp(42px,9vw,65px); }
+  .ecdat-auth-intro p { font-size:14px; }
+  .ecdat-auth-labels { margin-top:20px; padding-top:15px; }
+  .ecdat-auth-footer { font-size:10px; }
+}

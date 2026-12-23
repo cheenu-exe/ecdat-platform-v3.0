@@ -24,16 +24,16 @@ export const appRouter = router({
     }),
   }),
   ecdat: router({
-    scenarioCatalog: publicProcedure.query(() =>
+    scenarioCatalog: protectedProcedure.query(() =>
       scenarioCatalog.map(({ findings, recommendations, relationships, waves, ...scenario }) => ({
         ...scenario,
         sampledFindingCount: findings.length,
       }))
     ),
-    preview: publicProcedure
+    preview: protectedProcedure
       .input(z.object({ scenario: z.enum(scenarioIds) }).optional())
       .query(({ input }) => getSeededScenario(input?.scenario ?? "python-web")),
-    previewExport: publicProcedure
+    previewExport: protectedProcedure
       .input(z.object({ scenario: z.enum(scenarioIds) }).optional())
       .query(({ input }) => buildSeededPreviewExport(getSeededScenario(input?.scenario ?? "python-web"))),
     runDemo: protectedProcedure

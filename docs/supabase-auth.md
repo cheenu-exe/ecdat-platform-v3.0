@@ -55,5 +55,5 @@ Never paste OAuth secrets into the source code.
 
 Open ECDAT, select Sign in with Google, complete consent and confirm the
 account appears in the sidebar. Run a scenario, reload and verify saved history,
-then sign out and verify the public preview remains accessible. A second
+then sign out and verify that only the sign-in page is accessible. Direct dashboard routes and ECDAT API calls must require authentication. A second
 account must not see the first account's saved scans.

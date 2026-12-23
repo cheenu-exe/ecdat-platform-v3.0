@@ -9,6 +9,26 @@ import "./index.css";
 
 const queryClient = new QueryClient();
 
+// Supabase synchronizes auth events across tabs. Reload on identity changes
+// so protected query data is never reused by another signed-in account.
+let lastIdentity: string | null | undefined;
+supabase?.auth.onAuthStateChange((event, session) => {
+  const identity = session?.user.id ?? null;
+  if (event === "INITIAL_SESSION") {
+    lastIdentity = identity;
+    return;
+  }
+  if (lastIdentity !== undefined && identity !== lastIdentity) {
+    window.location.replace(import.meta.env.BASE_URL);
+  }
+  lastIdentity = identity;
+  if (event === "TOKEN_REFRESHED") {
+    // Avoid calling Supabase methods inside its own auth event callback.
+    setTimeout(() => void queryClient.invalidateQueries({ queryKey: [["auth", "me"]] }), 0);
+  }
+});
+
+
 queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.query.state.error;
