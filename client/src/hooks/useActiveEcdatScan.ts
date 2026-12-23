@@ -5,6 +5,7 @@ import { defaultScenario } from "@/lib/ecdatUi";
 import { getStaticScenario, isStaticDeployment } from "@/lib/staticDemo";
 import { trpc } from "@/lib/trpc";
 import { selectLatestScanKey } from "@/lib/activeScanSelection";
+import { scanKeyFromRemediationPath } from "@/lib/remediationReview";
 import { outcomeFromRepositoryScan } from "@/lib/repositoryOutcome";
 import type { RepositoryContextSignal, RepositoryOutcome } from "@shared/repositoryOutcome";
 
@@ -26,8 +27,7 @@ type ActiveScanView = {
 export function useActiveEcdatScan() {
   const { isAuthenticated } = useAuth();
   const [location] = useLocation();
-  const routeScan = location.match(/^\/remediation-(?:queue|lab)\/([^/]+)/)?.[1];
-  const explicitScanKey = routeScan;
+  const explicitScanKey = scanKeyFromRemediationPath(location);
   const qaState = typeof window !== "undefined" && import.meta.env.DEV
     ? new URLSearchParams(window.location.search).get("qaState")
     : null;
@@ -72,8 +72,8 @@ export function useActiveEcdatScan() {
     isAuthenticated,
     usingSavedScan: Boolean(!forcePreview && isAuthenticated && saved),
     isForceLoading: forceLoading,
-    isLoading: forceLoading || (!forceEmpty && !forceError && (scans.isLoading || (Boolean(scanKey) && detail.isLoading) || (forcePreview && preview.isLoading))),
-    hasError: forceError || Boolean(scans.error || (scanKey && detail.error) || (forcePreview && preview.error)),
+    isLoading: forceLoading || (!forceEmpty && !forceError && ((!explicitScanKey && scans.isLoading) || (Boolean(scanKey) && detail.isLoading) || (forcePreview && preview.isLoading))),
+    hasError: forceError || Boolean((!explicitScanKey && scans.error) || (scanKey && detail.error) || (forcePreview && preview.error)),
     retry: () => isStaticDeployment ? Promise.resolve() : Promise.all([scans.refetch(), ...(scanKey ? [detail.refetch()] : []), ...(forcePreview ? [preview.refetch()] : [])]),
     displayName: resolvedActive?.displayName ?? "No assessment selected",
     totalAssets: resolvedActive?.totalAssets ?? 0,

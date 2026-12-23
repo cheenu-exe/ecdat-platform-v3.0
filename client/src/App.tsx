@@ -46,6 +46,7 @@ function Router() {
     <Route path="/remediation-queue/:scanId" component={RemediationQueue} />
     <Route path="/remediation-queue" component={RemediationQueue} />
     <Route path="/remediation-lab/:scanId/:findingId" component={RemediationLab} />
+    <Route path="/remediation-lab" component={LegacyDescentRedirect} />
     <Route path="/descent" component={LegacyDescentRedirect} />
     <Route path="/404" component={NotFound} />
     <Route component={NotFound} />

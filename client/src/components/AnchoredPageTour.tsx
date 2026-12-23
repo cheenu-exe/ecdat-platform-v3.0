@@ -35,6 +35,7 @@ export function AnchoredPageTour({ steps, routeKey }: { steps: TourStep[]; route
       if (card.current) setCardHeight(card.current.offsetHeight);
     };
     target = document.querySelector(current.selector);
+    if (target instanceof HTMLButtonElement && target.hasAttribute("data-tour-activate")) target.click();
     target?.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     refresh();
     card.current?.focus();

@@ -53,6 +53,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/remediation-lab",
+      "destination": "/index.html"
+    },
+    {
       "source": "/remediation-lab/:scanId/:findingId",
       "destination": "/index.html"
     },

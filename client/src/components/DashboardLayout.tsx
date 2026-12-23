@@ -59,11 +59,13 @@ const pageTours: Record<string, Array<{ title: string; description: string }>> =
   "/remediation-queue": [
     { title: "Remediation queue", description: "The queue ranks findings that may need attention using the selected scan's risk context." },
     { title: "Filter by severity", description: "Use severity filters to focus the queue on critical, high, medium, or low-priority findings." },
-    { title: "Open a scoped lab", description: "A lab provides a guided demonstration workspace for a finding. It does not patch your repository or deploy code." },
+    { title: "Open a scoped lab", description: "A lab provides a guided review workspace for a saved finding. It does not patch your repository or deploy code." },
   ],
   "/remediation-lab": [
-    { title: "Remediation lab", description: "Review the selected finding and its suggested corrective direction in a scoped demonstration workspace." },
-    { title: "Validate the proposed change", description: "Check compatibility, tests, key handling, and protocol requirements before applying any real change to your codebase." },
+    { title: "Remediation lab", description: "Review the selected finding and retained evidence." },
+    { title: "Migration plan", description: "Read the generated recommendation and its compatibility caveats." },
+    { title: "Review", description: "Confirm that source changes and integration tests must be handled independently." },
+    { title: "Validate the algorithm", description: "Run an actual isolated browser algorithm check for a supported recommendation. This is not an integration test." },
     { title: "Rescan and compare", description: "Start a new read-only repository assessment and compare the resulting evidence. A missing match is not proof of resolution." },
   ],
 };
@@ -82,7 +84,7 @@ const tourTargets: Record<string, string[]> = {
   "/reports": ["report-packages", "report-evidence", "report-preview"],
   "/history": ["history-list", "history-open", "history-filter"],
   "/remediation-queue": ["queue-findings", "queue-filter", "queue-findings"],
-  "/remediation-lab": ["lab-evidence", "lab-review", "lab-rescan"],
+  "/remediation-lab": ["lab-evidence", "lab-plan", "lab-review", "lab-validation", "lab-rescan"],
 };
 
 function WorkspacePageTour({ routeKey }: { userKey: string; routeKey: string }) {
