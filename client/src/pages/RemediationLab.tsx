@@ -11,6 +11,7 @@ const CopilotPanel = lazy(() => import("@/components/CopilotPanel").then(m => ({
 const sections = [
  ["select","Select finding",FileSearch],
  ["clone","Clone & analyze",GitBranch],
+ ["plan","Approve strategy",ClipboardCheck],
  ["recommend","Recommend",Sparkles],
  ["patch","Apply patch",GitPullRequest],
  ["build","Build & test",FlaskConical],
