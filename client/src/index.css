@@ -777,3 +777,43 @@ body:has(.ecdat-workspace) { background: var(--ws-base) !important; }
 .ecdat-metric-strip { grid-template-columns: repeat(6,minmax(0,1fr)); }
 @container(max-width: 800px) { .ecdat-metric-strip { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @container(max-width: 530px) { .ecdat-metric-strip { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Compact detail disclosure and common selection controls. */
+.ecdat-disclosure { min-width: 0; border: 1px solid var(--ws-line, var(--border)); border-radius: 6px; background: var(--ws-panel, var(--card)); }
+.ecdat-disclosure > summary { display: flex; align-items: center; gap: 7px; padding: 8px 10px; cursor: pointer; color: var(--ws-text, var(--foreground)); font-size: 12px; font-weight: 550; list-style: none; min-height: 34px; }
+.ecdat-disclosure > summary::-webkit-details-marker { display: none; }
+.ecdat-disclosure > summary:hover { background: var(--ws-raised, var(--muted)); }
+.ecdat-disclosure > summary:focus-visible { outline: 2px solid var(--ws-accent, var(--ring)); outline-offset: -2px; border-radius: 6px; }
+.ecdat-disclosure-icon { width: 15px; height: 15px; flex: none; color: var(--ws-muted, var(--muted-foreground)); transition: transform 140ms; }
+.ecdat-disclosure[open] > summary .ecdat-disclosure-icon { transform: rotate(90deg); color: var(--ws-accent, var(--primary)); }
+.ecdat-disclosure-content { border-top: 1px solid var(--ws-line, var(--border)); padding: 10px 12px; color: var(--ws-muted, var(--muted-foreground)); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.ecdat-checkbox, input[type="checkbox"]:not([aria-hidden="true"]) { box-sizing: border-box; display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid color-mix(in srgb, var(--ws-muted, var(--muted-foreground)) 65%, var(--ws-line, var(--border))); border-radius: 5px; background: var(--ws-base, var(--background)); color: var(--primary-foreground); cursor: pointer; transition: background-color 120ms, border-color 120ms, box-shadow 120ms; }
+input[type="checkbox"]:not([aria-hidden="true"]) { appearance: none; vertical-align: middle; margin: 0; }
+.ecdat-checkbox:hover:not(:disabled), input[type="checkbox"]:not([aria-hidden="true"]):hover:not(:disabled) { border-color: var(--ws-accent, var(--primary)); }
+.ecdat-checkbox:is([data-state="checked"],[data-state="indeterminate"]), input[type="checkbox"]:not([aria-hidden="true"]):is(:checked,:indeterminate) { background-color: var(--ws-accent, var(--primary)); border-color: var(--ws-accent, var(--primary)); color: var(--primary-foreground); }
+input[type="checkbox"]:not([aria-hidden="true"]):checked::after { content: ""; width: 6px; height: 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+input[type="checkbox"]:not([aria-hidden="true"]):indeterminate::after { content: ""; width: 9px; height: 2px; background: currentColor; }
+.ecdat-checkbox:focus-visible, input[type="checkbox"]:not([aria-hidden="true"]):focus-visible { outline: 2px solid var(--ws-accent, var(--ring)); outline-offset: 3px; }
+.ecdat-checkbox:disabled, input[type="checkbox"]:not([aria-hidden="true"]):disabled { opacity: .48; cursor: not-allowed; }
+.ecdat-checkbox[aria-invalid="true"] { border-color: var(--destructive); }
+.ecdat-checkbox-indicator { display: grid; place-items: center; }
+.ecdat-checkbox-indicator svg { width: 13px; height: 13px; stroke-width: 2.7; }
+.ecdat-checkbox[data-state="checked"] .ecdat-checkbox-minus, .ecdat-checkbox[data-state="indeterminate"] .ecdat-checkbox-tick { display: none; }
+.ecdat-approval-option { display: flex; align-items: flex-start; gap: 11px; min-height: 48px; padding: 11px 12px; border: 1px solid var(--ws-line, var(--border)); border-radius: 7px; background: var(--ws-base, var(--background)); cursor: pointer; }
+.ecdat-approval-option:hover:not([data-disabled="true"]) { background: var(--ws-raised, var(--muted)); }
+.ecdat-approval-option[data-checked="true"] { border-color: var(--ws-accent, var(--primary)); background: color-mix(in srgb, var(--ws-accent, var(--primary)) 7%, var(--ws-panel, var(--card))); }
+.ecdat-approval-option[data-disabled="true"] { cursor: not-allowed; opacity: .65; }
+.ecdat-approval-copy { display: grid; min-width: 0; gap: 3px; }
+.ecdat-approval-title { font-size: 13px; font-weight: 600; color: var(--ws-text, var(--foreground)); }
+.ecdat-approval-detail { font-size: 12px; color: var(--ws-muted, var(--muted-foreground)); }
+@media (prefers-reduced-motion: reduce) { .ecdat-disclosure-icon, .ecdat-checkbox { transition: none; } }
+@media (forced-colors: active) { input[type="checkbox"]:not([aria-hidden="true"]) { appearance: auto; } input[type="checkbox"]:not([aria-hidden="true"])::after { display: none; } .ecdat-checkbox { border-color: ButtonText; } .ecdat-checkbox:is([data-state="checked"],[data-state="indeterminate"]) { color: HighlightText; background: Highlight; forced-color-adjust: none; } }
+.ecdat-checkbox-row { min-height: 32px; padding: 4px 6px; border-radius: 5px; color: var(--ws-text, var(--foreground)); }
+.ecdat-checkbox-row:hover { background: var(--ws-raised, var(--muted)); }
+.ecdat-approval-check { position: relative; display: inline-flex; flex: none; width: 18px; height: 18px; }
+.ecdat-approval-check input::after { display: none; }
+.ecdat-approval-mark { pointer-events: none; position: absolute; inset: 2px; width: 14px; height: 14px; stroke-width: 2.7; color: var(--primary-foreground); opacity: 0; }
+.ecdat-approval-check input:checked + .ecdat-approval-mark { opacity: 1; }
+.ecdat-fact-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border: 1px solid var(--ws-line); border-radius: 5px; color: var(--ws-muted); }
+.ecdat-fact-chip strong { color: var(--ws-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) { .ecdat-approval-mark { display: none; } }

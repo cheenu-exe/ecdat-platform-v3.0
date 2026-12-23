@@ -22,13 +22,13 @@ import { useLocation } from "wouter";
 
 const pageTours: Record<string, Array<{ title: string; description: string }>> = {
   "/": [
-    { title: "Your Command Center", description: "This is your starting point. Review the active assessment, key exposure metrics, and the most recent scans from one calm workspace." },
+    { title: "Your Command Center", description: "Review active assessment metrics and recent scans." },
     { title: "Start a new scan", description: "Analyze a public GitHub repository or choose a demonstration scenario. Repository scanning is bounded static analysis; submitted code is never executed." },
     { title: "Recent scans and history", description: "Open a recent assessment here, or use Scan history in the sidebar to browse all scans saved to your account." },
   ],
   "/inventory": [
     { title: "Cryptographic inventory", description: "This page lists cryptographic assets discovered in the active assessment, with their observed algorithms, libraries, roles, and risk context." },
-    { title: "Filter and inspect", description: "Use search, severity, quantum-risk, HNDL, library, and confidence filters to narrow the evidence. Select a finding to inspect its source details." },
+    { title: "Filter and inspect", description: "Filter findings, then select a row to inspect source evidence." },
     { title: "Evidence before action", description: "Treat static-analysis results as evidence to validate against runtime configuration and deployed usage before committing to remediation." },
   ],
   "/graph": [
@@ -38,8 +38,9 @@ const pageTours: Record<string, Array<{ title: string; description: string }>> =
   ],
   "/migration": [
     { title: "Migration planning", description: "Review candidate cryptographic changes and the evidence behind their priority." },
-    { title: "Build a migration plan", description: "Inspect each candidate, check dependencies, and add appropriate work to your migration plan." },
-    { title: "Validate before committing", description: "Effort and sequencing are indicative. Confirm protocol compatibility, library support, and operational constraints with system owners." },
+    { title: "Generated finding plans", description: "Choose a finding and expand its steps or rationale. Start planning when ready." },
+    { title: "Compare priorities", description: "Select a candidate to compare risk, effort and dependencies." },
+    { title: "Validate before committing", description: "Confirm compatibility and ownership before applying a patch." },
   ],
   "/pqc-dashboard": [
     { title: "PQC readiness", description: "Review the selected assessment's post-quantum readiness indicators and candidate algorithm replacements." },
@@ -82,7 +83,7 @@ const tourTargets: Record<string, string[]> = {
   "/": ["home-metrics", "home-new-scan", "home-history"],
   "/inventory": ["inventory-metrics", "inventory-filter", "inventory-table"],
   "/graph": ["graph-canvas", "graph-controls", "graph-canvas"],
-  "/migration": ["migration-posture", "migration-candidates", "migration-status"],
+  "/migration": ["migration-posture", "migration-generated-plan", "migration-candidates", "migration-status"],
   "/pqc-dashboard": ["pqc-posture", "pqc-candidates", "pqc-export"],
   "/reports": ["report-packages", "report-evidence", "report-preview"],
   "/history": ["history-list", "history-open", "history-filter"],

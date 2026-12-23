@@ -53,7 +53,7 @@ export default function ScanHistory() {
       </div> : <div className="mt-6 rounded-xl border border-dashed border-white/15 px-6 py-12 text-center">
         <History className="mx-auto h-8 w-8 text-slate-500" />
         <h3 className="mt-4 text-lg font-semibold text-white">{scans.length ? "No matching assessments" : "No saved scans yet"}</h3>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">Run a repository analysis or a demo scenario. Completed scans will appear here and remain available after you sign out.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">Run an assessment to populate saved scan history.</p>
         <Button onClick={() => setLocation("/")} className="mt-5 h-10 px-5">Start a scan <ScanSearch className="ml-2 h-4 w-4" /></Button>
       </div>}
     </section>
