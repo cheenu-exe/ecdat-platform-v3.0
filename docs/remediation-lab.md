@@ -6,3 +6,14 @@
 5. Sign in as the administrator, scan an authorized public GitHub repository, select a quantum-vulnerable source finding and follow the seven stages.
 
 Each execution uses a fresh disposable Sandbox pinned to the original commit. Patch approval is recorded; the same change is replayed for build and rescan. No pushes, deployments, app secrets or workspace credentials are injected. Only public npm registry dependency installation with lifecycle scripts disabled is allowed; network is denied for builds and tests. Three new jobs per administrator per day, one concurrent action, fourteen attempts per job; each sandbox is capped at three minutes. Supported build validation is currently a root npm project with a lockfile, explicit build and test scripts, and no custom npm registry. Other projects may be inspected and patched but validation is unverified. A bounded static scan plus successful exit codes is never cryptographic certification, and project-provided tests may be incomplete. The app reports incomplete coverage rather than claiming a successful security reduction.
+
+## Remediation decision flow
+
+1. **PQC Guidance** derives the migration posture from the observed cryptographic role (for example, ML-KEM for key establishment or ML-DSA for signatures). It does not generate source patches.
+2. **Migration Planner** must contain the finding with status **In Progress** before a lab job can start. The planner's candidate is carried into the lab as the proposed strategy.
+3. **Strategy approval** is a separate human gate inside the lab. Approving the strategy authorizes proposal generation only; it does not authorize a source edit.
+4. **Deterministic transformation first.** The rule engine applies only narrowly supported, unique source patterns. Unsupported or ambiguous cases fall back to Gemini for a proposal. AI output is never applied automatically.
+5. **Patch approval** is a second explicit human gate for the exact before/after fragment.
+6. **Build, tests, and rescan** run against the isolated patched copy. The final verdict is based on actual exit codes, equal scan scope, and before/after findings. Incomplete or unvalidated results remain inconclusive.
+
+The initial deterministic catalog is intentionally narrow (currently supported SHA-1 hash-agility source patterns). It is not a PQC primitive replacement. RSA/ECDH and signature migrations generally require protocol, provider, and peer compatibility work; absent a safe deterministic rule, Gemini can propose a change for review, but the system does not claim that proposal is correct or PQC-compliant.
