@@ -9,7 +9,7 @@ import { startLogin } from "@/const";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useActiveEcdatScan } from "@/hooks/useActiveEcdatScan";
 import { buildGlobalSearchItems } from "@/lib/globalSearch";
-import { Bell, Compass, FileText, FlaskConical, GitBranch, LayoutDashboard, LogOut, Moon, Route, ScanSearch, Search, ShieldAlert, ShieldCheck, Sun } from "lucide-react";
+import { Bell, Compass, FileText, FlaskConical, GitBranch, History, LayoutDashboard, LogOut, Moon, Route, ScanSearch, Search, ShieldAlert, ShieldCheck, Sun } from "lucide-react";
 import { remediationQueueUrl } from "@/lib/labLaunch";
 import { useLocation } from "wouter";
 
@@ -20,6 +20,7 @@ const menuItems = [
   { icon: Route, label: "Migration", path: "/migration" },
   { icon: ShieldCheck, label: "PQC dashboard", path: "/pqc-dashboard" },
   { icon: FileText, label: "Evidence & Reports", path: "/reports" },
+  { icon: History, label: "Scan history", path: "/history" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
