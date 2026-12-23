@@ -12,6 +12,7 @@ export type LabRecord = {
   buildOk?: boolean; testsOk?: boolean; dependencyOk?: boolean; after?: LabScan;
   comparison?: { removed: LabObservation[]; remaining: LabObservation[]; added: LabObservation[]; targetRemoved: boolean; verdict: "improved" | "unresolved" | "inconclusive" };
   error?: string; errorStep?: string; attempts?: number; executionVersion?: number;
+  executionAttemptsAt?: number[];
 };
 export const nextLabStage = (stage: LabStage): LabStage | undefined => labStages[labStages.indexOf(stage) + 1];
 

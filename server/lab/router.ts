@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { ecdatLabJobs, users } from "../../drizzle/schema";
@@ -14,6 +14,7 @@ import { allowedPatchPath, parseLabPatch } from "./patchPolicy";
 import { deterministicPatch, strategyForFinding } from "../../shared/remediationRules";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 import { LabFailure } from "./failure";
+import { LAB_DRAFT_LIMIT, LAB_EXECUTION_LIMIT, LAB_WINDOW_MS, recentExecutionAttempts, executionBudget, countsAsExecution } from "./quota";
 
 const uid = () => randomUUID().replaceAll("-","");
 const ref = z.object({scanKey:z.string().min(1).max(32),findingKey:z.string().min(1).max(48)});
@@ -112,8 +113,8 @@ export const labRouter=router({
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
       const [existing]=await tx.select().from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),eq(ecdatLabJobs.scanKey,input.scanKey),eq(ecdatLabJobs.findingKey,input.findingKey))).orderBy(desc(ecdatLabJobs.createdAt)).limit(1);
       if(existing)return safeJob(existing);
-      const jobs=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.createdAt,new Date(Date.now()-86400000))));
-      if(jobs.length>=3)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Daily lab limit: three jobs."});
+      const jobs=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.createdAt,new Date(Date.now()-LAB_WINDOW_MS))));
+      if(jobs.length>=LAB_DRAFT_LIMIT)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Saved-job limit: 30 new drafts per rolling 24 hours. You can still resume an existing job."});
       const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...plannedStrategy,approved:false},commands:[],attempts:0}}).returning();
       return safeJob(job!);
     });
@@ -128,10 +129,20 @@ export const labRouter=router({
       if(!job)throw new TRPCError({code:"NOT_FOUND"});
       if(nextLabStage(job.state.stage)!==input.stage || ((input.stage==="plan" || input.stage==="patch") && input.approve!==true))throw new TRPCError({code:"BAD_REQUEST",message:"Complete the preceding stage and explicitly approve the migration strategy or exact patch."});
       const attempts = job.state.executionVersion===2 ? (job.state.attempts??0) : job.state.stage==="select" || job.state.stage==="clone" ? 0 : (job.state.attempts??0);
-      if(attempts>=14)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Lab action limit reached."});
+      if(attempts>=14)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"This job has reached its safety limit of 14 actions. Review the previous error before starting a new assessment."});
       const active=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),eq(ecdatLabJobs.busy,true),gte(ecdatLabJobs.updatedAt,new Date(Date.now()-300000))));
       if(active.length)throw new TRPCError({code:"CONFLICT",message:"A lab action is already running."});
-      return tx.update(ecdatLabJobs).set({busy:true,lease,updatedAt:new Date(),state:{...job.state,executionVersion:2,attempts:attempts+1}}).where(owned).returning();
+      const now=Date.now();
+      const executionAttemptsAt=recentExecutionAttempts(job.state.executionAttemptsAt,now);
+      if(countsAsExecution(input.stage)){
+        // The same owner lock serializes claims across all findings and scans.
+        // Count attempts before execution, including failures and timeouts.
+        const recent=await tx.select({timestamps:sql<number[] | null>`${ecdatLabJobs.state}->'executionAttemptsAt'`}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.updatedAt,new Date(now-LAB_WINDOW_MS))));
+        const budget=executionBudget(recent.map(row=>row.timestamps),now);
+        if(budget.used>=LAB_EXECUTION_LIMIT)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Execution allowance used ("+LAB_EXECUTION_LIMIT+" actions in a rolling 24 hours). Retry after "+new Date(budget.retryAt!).toISOString()+". Saved jobs remain available."});
+        executionAttemptsAt.push(now);
+      }
+      return tx.update(ecdatLabJobs).set({busy:true,lease,updatedAt:new Date(now),state:{...job.state,executionVersion:2,attempts:attempts+1,executionAttemptsAt}}).where(owned).returning();
     });
     const state=structuredClone(claimed!.state);
     delete state.error;
