@@ -401,7 +401,7 @@ export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher:
   const branch = metadata.default_branch;
   if (!branch || !/^[A-Za-z0-9._/-]+$/.test(branch)) throw new RepositoryScanError("The public repository did not provide a valid default branch.");
   const tree = await fetchJson<{ tree?: Array<{ path?: string; type?: string; size?: number }> }>(`https://api.github.com/repos/${repository.owner}/${repository.repository}/git/trees/${encodeURIComponent(branch)}?recursive=1`, fetcher);
-  const candidates = (tree.tree ?? []).filter(item => item.type === "blob" && typeof item.path === "string" && isAllowedAnalysisPath(item.path, item.size ?? 0)).sort((left, right) => Number(ANALYSIS_FILENAMES.has((right.path ?? "").split("/").at(-1)?.toLowerCase() ?? "")) - Number(ANALYSIS_FILENAMES.has((left.path ?? "").split("/").at(-1)?.toLowerCase() ?? ""))).slice(0, MAX_FILES);
+  const eligibleCandidates = (tree.tree ?? []).filter(item => item.type === "blob" && typeof item.path === "string" && isAllowedAnalysisPath(item.path, item.size ?? 0));\n  const candidates = eligibleCandidates.sort((left, right) => Number(ANALYSIS_FILENAMES.has((right.path ?? "").split("/").at(-1)?.toLowerCase() ?? "")) - Number(ANALYSIS_FILENAMES.has((left.path ?? "").split("/").at(-1)?.toLowerCase() ?? ""))).slice(0, MAX_FILES);
   const files: RepositorySourceFile[] = [];
   let byteBudget = MAX_TOTAL_BYTES;
   for (const candidate of candidates) {
@@ -413,7 +413,7 @@ export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher:
     files.push({ path, content });
   }
   const findings = analyzeRepositoryFiles(repository, branch, files);
-  const skippedFileCount = Math.max(0, (tree.tree?.length ?? 0) - files.length);
+  const skippedFileCount = Math.max(0, eligibleCandidates.length - files.length);
   return {
     repository,
     branch,
