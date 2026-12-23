@@ -594,3 +594,176 @@ html:not(.dark) .sih-demo-main [class*="text-slate-600"] { color: #777e89 !impor
   .sih-demo-main .observatory-page-header { padding: .9rem 1rem !important; }
   .sih-demo-main .grid.grid-cols-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+/* ECDAT workspace v4 — restrained, data-first surfaces and accessible controls. */
+:root {
+  --ws-base: #101012; --ws-nav: #151517; --ws-panel: #1b1b1e; --ws-raised: #252528;
+  --ws-line: #2d2d31; --ws-text: #ededef; --ws-muted: #a1a1aa; --ws-accent: #ff6b35;
+  --ws-critical: #f87171; --ws-high: #fb923c; --ws-medium: #eab308; --ws-low: #4ade80; --ws-info: #60a5fa;
+  --radius: .5rem;
+}
+html.dark { --background: var(--ws-base); --foreground: var(--ws-text); --card: var(--ws-panel); --card-foreground: var(--ws-text); --popover: var(--ws-panel); --popover-foreground: var(--ws-text); --primary: var(--ws-accent); --primary-foreground: #101012; --secondary: var(--ws-raised); --secondary-foreground: var(--ws-text); --muted: var(--ws-raised); --muted-foreground: var(--ws-muted); --accent: var(--ws-raised); --accent-foreground: var(--ws-text); --border: var(--ws-line); --input: var(--ws-line); --ring: var(--ws-accent); }
+html:not(.dark) { --ws-base: #f4f5f7; --ws-nav: #f8f9fa; --ws-panel: #fff; --ws-raised: #eceef1; --ws-line: #d8dbe0; --ws-text: #21232a; --ws-muted: #525965; --ws-accent: #c54419; --ws-critical: #b91c1c; --ws-high: #b84c0c; --ws-medium: #856100; --ws-low: #187747; --ws-info: #245ca8; --primary: var(--ws-accent); --primary-foreground: #fff; --border: var(--ws-line); --input: var(--ws-line); --ring: var(--ws-accent); }
+body:has(.ecdat-workspace) { background: var(--ws-base) !important; }
+.ecdat-workspace { background: var(--ws-base); color: var(--ws-text); font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; min-width: 0; }
+.ecdat-workspace .font-display { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.ecdat-workspace button:active { transform: none; }
+.ecdat-workspace button, .ecdat-workspace a { transition: background-color 120ms, color 120ms, border-color 120ms; }
+.ecdat-workspace-inset { background: var(--ws-base) !important; color: var(--ws-text) !important; }
+.ecdat-main-row { display: flex; flex: 1; min-width: 0; align-items: flex-start; }
+.ecdat-workspace .ecdat-main { flex: 1; min-width: 0; min-height: calc(100dvh - 48px); padding: 18px 20px 28px !important; color: var(--ws-text); background: var(--ws-base); --workspace-surface: var(--ws-panel); --workspace-surface-raised: var(--ws-raised); --workspace-line: var(--ws-line); --workspace-muted: var(--ws-muted); }
+.ecdat-workspace .sih-demo-main::before, .ecdat-workspace .sih-demo-main::after { display: none !important; content: none; }
+.ecdat-workspace .ecdat-main > div { max-width: 100%; min-width: 0; }
+.ecdat-workspace .sih-demo-main h1 { font-size: 26px !important; font-weight: 650; letter-spacing: -.035em; line-height: 1.2; }
+.ecdat-workspace .sih-demo-main h2 { font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
+.ecdat-page-heading { margin-bottom: 16px; min-width: 0; }
+.ecdat-page-heading p { margin-top: 4px; max-width: 900px; font-size: 13px; color: var(--ws-muted); }
+.ecdat-breadcrumb { display: flex; align-items: center; gap: 5px; color: var(--ws-muted); font-size: 12px; margin-bottom: 8px; }
+.ecdat-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ecdat-page-actions .ecdat-page-heading { margin: 0; }
+.ecdat-topbar { position: sticky; top: 0; z-index: 30; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ws-nav); border-bottom: 1px solid var(--ws-line); padding: 6px 12px; }
+.ecdat-topbar-context, .ecdat-topbar-actions { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.ecdat-topbar-context { flex: 1; }
+.ecdat-topbar-actions { flex: none; }
+.ecdat-active-context { min-width: 0; border-left: 1px solid var(--ws-line); padding-left: 12px; margin-left: 4px; }
+.ecdat-context-label { font-size: 10px; display: block; line-height: 1.3; color: var(--ws-muted); }
+.ecdat-context-name { display: flex; min-width: 0; max-width: min(35vw, 400px); overflow: hidden; text-align: left; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.ecdat-context-status { border: 1px solid var(--ws-line); color: var(--ws-muted); font-size: 11px; border-radius: 4px; padding: 1px 6px; }
+.ecdat-toolbar-button { display: grid; place-items: center; height: 30px !important; width: 30px !important; border-radius: 5px !important; border: 1px solid transparent !important; background: transparent !important; color: var(--ws-muted) !important; padding: 0 !important; box-shadow: none !important; }
+.ecdat-toolbar-button:hover, .ecdat-toolbar-button[aria-pressed="true"] { background: var(--ws-raised) !important; color: var(--ws-text) !important; }
+.ecdat-toolbar-button[aria-pressed="true"] { color: var(--ws-accent) !important; }
+.ecdat-notification-dot { position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ws-critical); }
+.ecdat-mobile-brand { display: none; }
+[data-sidebar="sidebar"]:has(.sih-demo-brand) { background: var(--ws-nav) !important; border-color: var(--ws-line) !important; box-shadow: none !important; color: var(--ws-text); font: 13px/1.5 Inter, system-ui, sans-serif; }
+.ecdat-workspace .sih-demo-sidebar { border-color: var(--ws-line) !important; }
+.sih-demo-sidebar-header { min-height: 57px !important; padding: 8px 10px !important; background: none !important; border-color: var(--ws-line) !important; }
+.sih-demo-brand-mark { width: 32px; height: 32px; }
+.sih-demo-brand-name { width: 101px; }
+.sih-demo-sidebar-content { padding: 10px 8px !important; gap: 8px !important; }
+.sih-demo-search { margin: 0 !important; height: 32px !important; border: 1px solid var(--ws-line) !important; color: var(--ws-muted) !important; background: var(--ws-base) !important; padding: 0 8px !important; }
+.sih-demo-search kbd { color: var(--ws-muted); font-size: 10px; white-space: nowrap; }
+.ecdat-nav-group { padding-top: 10px; }
+.sih-demo-nav-title { padding: 0 8px 5px; color: var(--ws-muted); font: 11px/1.4 Inter, system-ui, sans-serif; font-weight: 600; letter-spacing: .02em; text-transform: none; }
+.sih-demo-nav { gap: 2px; }
+[data-sidebar="sidebar"]:has(.sih-demo-brand) .sih-demo-nav-item { min-height: 32px !important; height: 34px; font-size: 12.5px !important; border: 0 !important; color: var(--ws-muted) !important; box-shadow: none !important; background: transparent !important; }
+[data-sidebar="sidebar"]:has(.sih-demo-brand) .sih-demo-nav-item:hover { background: var(--ws-raised) !important; color: var(--ws-text) !important; }
+[data-sidebar="sidebar"]:has(.sih-demo-brand) .sih-demo-nav-item[data-active="true"] { background: color-mix(in srgb, var(--ws-accent) 13%, var(--ws-nav)) !important; color: var(--ws-accent) !important; box-shadow: inset 2px 0 var(--ws-accent) !important; }
+.sih-demo-sidebar-footer { padding: 8px !important; background: transparent !important; border-color: var(--ws-line) !important; }
+.sih-demo-account { border: 0 !important; background: transparent !important; padding: 2px !important; gap: 6px !important; }
+.sih-demo-account p { letter-spacing: normal !important; }
+.group[data-collapsible="icon"] .sih-demo-sidebar-content { padding-inline: 6px !important; }
+.group[data-collapsible="icon"] .sih-demo-sidebar-header { padding: 8px 9px !important; }
+.ecdat-resize-handle { width: 7px; flex: 0 0 7px; cursor: col-resize; touch-action: none; position: relative; z-index: 12; }
+.ecdat-resize-handle::before { content: ""; position: absolute; inset: 0 3px; background: var(--ws-line); }
+.ecdat-resize-handle:hover::before, .ecdat-resize-handle:focus-visible::before { background: var(--ws-accent); }
+.ecdat-sidebar-resize { position: absolute; top: 0; bottom: 0; right: -4px; display: none; }
+@media (min-width: 768px) { .ecdat-sidebar-resize { display: block; } }
+/* Flat panels: override the earlier visual-effect layer without recoloring charts or risk data. */
+.ecdat-workspace .sih-demo-main :is(section, article, div)[class*="rounded-"][class*="border"] { border-radius: 7px !important; box-shadow: none !important; }
+.ecdat-workspace .sih-demo-main :is(section, article)[class*="rounded-"][class*="border"] { border-color: var(--ws-line) !important; background-image: none !important; }
+.ecdat-workspace .sih-demo-main :is(section, article)[class*="bg-[radial-gradient"], .ecdat-workspace .sih-demo-main [class*="bg-[#091423]"], .ecdat-workspace .sih-demo-main [class*="bg-[#081321]"], .ecdat-workspace .sih-demo-main [class*="bg-[#171719]"] { background: var(--ws-panel) !important; }
+.ecdat-workspace .sih-demo-main [class*="bg-[#06101c]"], .ecdat-workspace .sih-demo-main [class*="bg-[#07111d]"] { background: var(--ws-base) !important; }
+.ecdat-workspace .sih-demo-main [class*="border-white/"] { border-color: var(--ws-line) !important; }
+.ecdat-workspace .sih-demo-main [class*="text-slate-500"], .ecdat-workspace .sih-demo-main [class*="text-slate-600"] { color: var(--ws-muted) !important; }
+.ecdat-workspace .sih-demo-main [class*="text-cyan-100"], .ecdat-workspace .sih-demo-main [class*="text-cyan-200"] { color: var(--ws-info) !important; }
+.ecdat-workspace .sih-demo-main .observatory-inventory > header { background: none !important; border: 0 !important; padding: 0 !important; }
+.ecdat-workspace .sih-demo-main .observatory-state { background: var(--ws-panel) !important; border-color: var(--ws-line) !important; box-shadow: none !important; border-radius: 8px !important; }
+.ecdat-workspace .sih-demo-main .observatory-state::before, .ecdat-workspace .sih-demo-main .observatory-reports > section::after { display: none !important; }
+.ecdat-workspace .sih-demo-main .recharts-cartesian-grid line { stroke: var(--ws-line); }
+.ecdat-workspace .sih-demo-main .recharts-text { fill: var(--ws-muted); }
+.ecdat-workspace .sih-demo-main input:not([type="checkbox"]), .ecdat-workspace .sih-demo-main [data-slot="select-trigger"] { min-height: 32px; height: 34px; font-size: 12px !important; }
+.ecdat-workspace .sih-demo-main button { font-size: 13px; }
+.ecdat-workspace .sih-demo-main [data-slot="button"].bg-primary { color: var(--primary-foreground) !important; }
+.ecdat-workspace .sih-demo-main [data-slot="button"][class*="bg-cyan-200"] { background: var(--ws-accent) !important; color: var(--primary-foreground) !important; box-shadow: none; }
+.ecdat-workspace .sih-demo-main [class*="text-5xl"], .ecdat-workspace .sih-demo-main [class*="text-6xl"] { font-size: 34px !important; }
+.ecdat-workspace[data-density="compact"] .sih-demo-main :is(section, article)[class*="p-5"], .ecdat-workspace[data-density="compact"] .sih-demo-main :is(section, article)[class*="p-6"], .ecdat-workspace[data-density="compact"] .sih-demo-main :is(section, article)[class*="p-7"] { padding: 12px !important; }
+.ecdat-workspace[data-density="compact"] .sih-demo-main [class*="mt-7"] { margin-top: 14px; }
+.ecdat-workspace[data-density="compact"] .sih-demo-main th, .ecdat-workspace[data-density="compact"] .sih-demo-main td { padding-block: 7px !important; }
+.ecdat-workspace[data-density="comfortable"] .sih-demo-main th, .ecdat-workspace[data-density="comfortable"] .sih-demo-main td { padding-block: 12px !important; }
+.ecdat-panel { min-width: 0; background: var(--ws-panel); border: 1px solid var(--ws-line); border-radius: 7px; overflow: hidden; }
+.ecdat-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 43px; padding: 8px 12px; border-bottom: 1px solid var(--ws-line); color: var(--ws-text); }
+.ecdat-panel-heading h2 { font-size: 14px !important; margin: 0; }
+.ecdat-label { font-size: 12px; color: var(--ws-muted); }
+.ecdat-home { display: grid; gap: 14px; }
+.ecdat-metric-strip { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
+.ecdat-metric { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left; padding: 12px 14px; border-right: 1px solid var(--ws-line); color: var(--ws-muted); }
+.ecdat-metric:last-child { border-right: 0; }
+.ecdat-metric:hover { background: var(--ws-raised); }
+.ecdat-metric strong { color: var(--ws-text); font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ecdat-metric strong[data-risk="critical"] { color: var(--ws-critical); }
+.ecdat-metric strong[data-risk="high"] { color: var(--ws-high); }
+.ecdat-metric strong[data-risk="medium"] { color: var(--ws-medium); }
+.ecdat-overview-grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); gap: 12px; }
+.ecdat-table-scroll { overflow: auto; max-height: 55dvh; scrollbar-width: thin; }
+.ecdat-data-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.ecdat-data-table th { position: sticky; top: 0; z-index: 2; background: var(--ws-raised); color: var(--ws-muted); white-space: nowrap; border-bottom: 1px solid var(--ws-line); font-weight: 600; }
+.ecdat-data-table td { border-bottom: 1px solid var(--ws-line); }
+.ecdat-data-table :is(th,td) { padding-inline: 12px; }
+.ecdat-data-table tr:last-child td { border-bottom: 0; }
+.ecdat-data-table tbody tr:hover, .ecdat-data-table tbody tr[data-selected="true"] { background: color-mix(in srgb, var(--ws-accent) 8%, var(--ws-panel)) !important; }
+.ecdat-data-table tbody tr[data-selected="true"] td:first-child { box-shadow: inset 2px 0 var(--ws-accent); }
+.ecdat-table-link { color: var(--ws-text); font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.ecdat-table-link:hover { color: var(--ws-accent); }
+.ecdat-risk { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 550; white-space: nowrap; color: var(--ws-muted); }
+.ecdat-risk::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.ecdat-risk[data-risk="critical"] { color: var(--ws-critical); }
+.ecdat-risk[data-risk="high"] { color: var(--ws-high); }
+.ecdat-risk[data-risk="medium"] { color: var(--ws-medium); }
+.ecdat-risk[data-risk="low"] { color: var(--ws-low); }
+.ecdat-activity-list > div { padding: 11px 12px; display: flex; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--ws-line); }
+.ecdat-activity-list > div:last-child { border: 0; }
+.ecdat-activity-list strong { color: var(--ws-text); font-weight: 550; }
+.ecdat-activity-list p { color: var(--ws-muted); font-size: 12px; margin-top: 3px; }
+.ecdat-activity-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ws-info); flex: none; margin-top: 6px; }
+.ecdat-activity-dot[data-tone="warning"] { background: var(--ws-medium); }
+.ecdat-activity-dot[data-tone="success"] { background: var(--ws-low); }
+.ecdat-empty { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 24px; color: var(--ws-muted); text-align: center; }
+.ecdat-warning { display: flex; align-items: center; gap: 8px; color: var(--ws-medium); background: color-mix(in srgb, var(--ws-medium) 7%, var(--ws-panel)); border: 1px solid var(--ws-line); border-radius: 6px; padding: 10px 12px; }
+.ecdat-scenario-choice { padding: 8px 10px; border: 1px solid var(--ws-line); border-radius: 6px; text-align: left; font-size: 13px; color: var(--ws-text); }
+.ecdat-scenario-choice[aria-pressed="true"] { border-color: var(--ws-accent); color: var(--ws-accent); background: color-mix(in srgb,var(--ws-accent) 9%,var(--ws-panel)); }
+.ecdat-scan-dialog, .sih-demo-dialog { background: var(--ws-panel) !important; border-color: var(--ws-line) !important; color: var(--ws-text) !important; border-radius: 8px !important; box-shadow: 0 12px 40px #0005 !important; }
+.ecdat-inventory-metrics { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); border: 1px solid var(--ws-line); border-radius: 7px; background: var(--ws-panel); }
+.ecdat-inventory-stat { padding: 9px 12px; border-right: 1px solid var(--ws-line); }
+.ecdat-inventory-stat:last-child { border: 0; }
+.ecdat-filter-grid { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); }
+.ecdat-filter-grid > label { grid-column: span 2; min-width: 0; }
+.ecdat-inventory-split { display: flex; gap: 0; min-width: 0; align-items: flex-start; }
+.ecdat-inventory-table { flex: 1; min-width: 0; }
+.ecdat-inspector-wrap { flex: 0 1 auto; min-width: 300px; max-width: 48%; position: sticky; top: 57px; }
+.ecdat-inspector-resize { align-self: stretch; }
+.ecdat-evidence-inspector { display: flex; flex-direction: column; background: var(--ws-panel); border: 1px solid var(--ws-line); border-radius: 7px; max-height: calc(100dvh - 76px); min-width: 0; overflow: hidden; }
+.ecdat-evidence-inspector > header { background: var(--ws-nav) !important; padding: 12px !important; }
+.ecdat-evidence-inspector > div { padding: 12px !important; min-height: 0; }
+.ecdat-report-split { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0,1fr); align-items: start; gap: 12px; margin-top: 16px; }
+.ecdat-report-list { position: sticky; top: 60px; }
+.ecdat-report-choice { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px; border-bottom: 1px solid var(--ws-line); color: var(--ws-muted); text-align: left; }
+.ecdat-report-choice:hover, .ecdat-report-choice[aria-pressed="true"] { color: var(--ws-accent); background: color-mix(in srgb,var(--ws-accent) 8%,var(--ws-panel)); }
+.ecdat-analyst-panel { position: sticky; top: 48px; width: min(350px, 35vw); flex: none; height: calc(100dvh - 48px); overflow: auto; background: var(--ws-panel); border-left: 1px solid var(--ws-line); }
+.ecdat-analyst-panel > section { padding: 12px; }
+.ecdat-graph-toolbar { background: var(--ws-panel); }
+.ecdat-graph-toolbar input, .ecdat-graph-toolbar select { min-height: 26px !important; height: 26px !important; }
+.ecdat-workspace .sih-demo-main .graph-context-panel { background: var(--ws-panel) !important; }
+@media(max-width: 1200px) { .ecdat-overview-grid { grid-template-columns: 1fr; } .ecdat-inventory-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); } .ecdat-inventory-stat { border-bottom: 1px solid var(--ws-line); } }
+@media(max-width: 1000px) { .ecdat-inventory-split { flex-direction: column; gap: 10px; } .ecdat-inventory-table { width: 100%; } .ecdat-inspector-wrap { width: 100% !important; max-width: none; min-width: 0; position: static; } .ecdat-evidence-inspector { max-height: none; } .ecdat-inspector-resize { display: none; } .ecdat-report-split { grid-template-columns: 1fr; } .ecdat-report-list { position: static; } .ecdat-analyst-panel { position: fixed; inset: 48px 0 0 auto; width: min(370px,100vw); z-index: 35; box-shadow: -8px 0 30px #0003; } }
+@media(max-width: 767px) { .ecdat-mobile-brand { display: block; } .ecdat-workspace .ecdat-main { padding: 12px !important; } .ecdat-context-label, .ecdat-context-status, .ecdat-active-context { display: none; } .ecdat-topbar { padding: 5px 7px; gap: 3px; } .ecdat-topbar-actions { gap: 1px; } .ecdat-metric-strip { grid-template-columns: repeat(2,minmax(0,1fr)); } .ecdat-metric { border-bottom: 1px solid var(--ws-line); } .ecdat-inventory-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .ecdat-filter-grid > label { grid-column: 1/-1; } .ecdat-table-scroll { max-height: 50dvh; } .ecdat-workspace .sih-demo-main h1 { font-size: 23px !important; } }
+.ecdat-workspace-inset::before, .ecdat-workspace-inset::after { content: none !important; display: none !important; }
+.ecdat-workspace .ecdat-main .ecdat-panel-heading { padding: 8px 12px !important; }
+.ecdat-workspace .ecdat-main .ecdat-data-table th button { min-height: 0; font-size: 11px !important; }
+.ecdat-workspace-inset { padding: 0 !important; }
+.ecdat-workspace .ecdat-main { container-type: inline-size; }
+@container (max-width: 800px) {
+  .ecdat-overview-grid { grid-template-columns: 1fr; }
+  .ecdat-inventory-split { flex-direction: column; gap: 10px; }
+  .ecdat-inventory-table { width: 100%; }
+  .ecdat-inspector-wrap { width: 100% !important; max-width: none; min-width: 0; position: static; }
+  .ecdat-evidence-inspector { max-height: none; }
+  .ecdat-inspector-resize { display: none; }
+  .ecdat-report-split { grid-template-columns: 1fr; }
+  .ecdat-report-list { position: static; }
+  .ecdat-inventory-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 530px) {
+  .ecdat-metric-strip, .ecdat-inventory-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ecdat-metric, .ecdat-inventory-stat { border-bottom: 1px solid var(--ws-line); }
+  .ecdat-filter-grid > label { grid-column: 1/-1; }
+}

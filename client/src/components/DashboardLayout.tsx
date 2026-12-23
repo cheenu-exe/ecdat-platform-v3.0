@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
+import { WorkspaceResizeHandle } from "@/components/WorkspaceResizeHandle";
+import { CopilotPanel } from "@/components/CopilotPanel";
 import { EcdatMark, EcdatWordmark } from "@/components/EcdatLogo";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -6,12 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { startLogin } from "@/const";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useActiveEcdatScan } from "@/hooks/useActiveEcdatScan";
 import { buildGlobalSearchItems } from "@/lib/globalSearch";
-import { Bell, ChevronRight, Compass, FileText, FlaskConical, GitBranch, History, LayoutDashboard, LogOut, Moon, Route, ScanSearch, Search, ShieldAlert, ShieldCheck, Sun } from "lucide-react";
+import { Bell, ChevronRight, Compass, Rows3, Sparkles, X, FileText, FlaskConical, GitBranch, History, LayoutDashboard, LogOut, Moon, Route, ScanSearch, Search, ShieldAlert, ShieldCheck, Sun } from "lucide-react";
 import { remediationQueueUrl } from "@/lib/labLaunch";
 import { useLocation } from "wouter";
 
@@ -64,22 +67,18 @@ const pageTours: Record<string, Array<{ title: string; description: string }>> =
   ],
 };
 
+function WorkspaceNavigationButton(props: React.ComponentProps<typeof SidebarMenuButton>) {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return <SidebarMenuButton {...props} onClick={event => { props.onClick?.(event); if (isMobile) setOpenMobile(false); }} />;
+}
+
 function WorkspacePageTour({ userKey, routeKey }: { userKey: string; routeKey: string }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const steps = pageTours[routeKey] ?? pageTours["/"];
   const storageKey = `ecdat-page-tour:v1:${userKey}:${routeKey}`;
 
-  useEffect(() => {
-    setOpen(false);
-    setStep(0);
-    if (!userKey) return;
-    let seen = false;
-    try { seen = window.localStorage.getItem(storageKey) === "done"; } catch { seen = true; }
-    if (seen) return;
-    const timer = window.setTimeout(() => setOpen(true), 650);
-    return () => window.clearTimeout(timer);
-  }, [storageKey, userKey]);
+  useEffect(() => { setOpen(false); setStep(0); }, [storageKey]);
 
   const finish = () => {
     try { window.localStorage.setItem(storageKey, "done"); } catch { /* Keep the tour usable when storage is blocked. */ }
@@ -89,7 +88,7 @@ function WorkspacePageTour({ userKey, routeKey }: { userKey: string; routeKey: s
   const replay = () => { setStep(0); setOpen(true); };
 
   return <>
-    <Button type="button" variant="outline" size="icon" onClick={replay} aria-label="Replay this page tour" title="Page tour" className="fixed bottom-5 right-5 z-40 h-11 w-11 rounded-full border-white/15 bg-[#171719] text-[#fdc448] shadow-lg hover:bg-[#252527]">
+    <Button type="button" variant="outline" size="icon" onClick={replay} aria-label="Replay this page tour" title="Page tour" className="ecdat-toolbar-button">
       <Compass className="h-5 w-5" />
     </Button>
     <Dialog open={open} onOpenChange={next => { if (!next) finish(); }}>
@@ -129,7 +128,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [location, setLocation] = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const [initializing, setInitializing] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useWorkspacePreference("sidebar-width", 216, (v): v is number => typeof v === "number" && v >= 184 && v <= 300);
+  const [sidebarOpen, setSidebarOpen] = useWorkspacePreference("sidebar-open", true, (v): v is boolean => typeof v === "boolean");
+  const [compact, setCompact] = useWorkspacePreference("compact", true, (v): v is boolean => typeof v === "boolean");
+  const [analystOpen, setAnalystOpen] = useState(false);
   const searchItems = useMemo(() => buildGlobalSearchItems(workspace.findings, workspace.recommendations), [workspace.findings, workspace.recommendations]);
   const notifications = useMemo(() => workspace.findings.filter(finding => finding.hndlExposure || finding.riskLevel === "Critical").slice(0, 4), [workspace.findings]);
   const baseLocation = location.split("?")[0];
@@ -151,18 +153,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("qaCommand") === "1") setSearchOpen(true);
   }, []);
 
-  useEffect(() => {
-    const qaReducedMotion = import.meta.env.DEV && new URLSearchParams(window.location.search).get("qaReduced") === "1";
-    const reducedMotion = qaReducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const hasInitialized = sessionStorage.getItem("ecdat-workspace-initialized") === "1";
-    const qaBootPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).get("qaBoot") === "1";
-    const timer = window.setTimeout(() => {
-      sessionStorage.setItem("ecdat-workspace-initialized", "1");
-      setInitializing(false);
-    }, qaBootPreview && !reducedMotion && !hasInitialized ? 2200 : reducedMotion || hasInitialized ? 0 : 520);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   const navigate = (path: string) => {
     setLocation(path);
     setSearchOpen(false);
@@ -171,34 +161,46 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const openRemediationQueue = () => navigate(remediationQueueUrl(workspace.scanKey));
 
-  return <SidebarProvider defaultOpen>
-    <Sidebar collapsible="icon" className="sih-demo-sidebar border-r text-slate-100">
+  return <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="ecdat-workspace" data-density={compact ? "compact" : "comfortable"} style={{ "--sidebar-width": sidebarWidth + "px", "--sidebar-width-icon": "52px" } as CSSProperties}>
+    <Sidebar collapsible="icon" disableTransition className="sih-demo-sidebar">
       <SidebarHeader className="sih-demo-sidebar-header">
         <button onClick={() => navigate("/")} className="sih-demo-brand" aria-label="Go to ECDAT Command Center">
           <span className="sih-demo-brand-mark"><EcdatMark decorative /></span>
-          <span className="group-data-[collapsible=icon]:hidden"><EcdatWordmark decorative className="sih-demo-brand-name" /><span className="sih-demo-brand-subtitle">Cryptographic intelligence</span></span>
+          <span className="group-data-[collapsible=icon]:hidden"><EcdatWordmark decorative className="sih-demo-brand-name" /></span>
         </button>
       </SidebarHeader>
       <SidebarContent className="sih-demo-sidebar-content">
-        <div className="sih-demo-mission group-data-[collapsible=icon]:hidden"><span className="sih-demo-eyebrow">Active workspace</span><strong>Crypto assurance<br />mission control</strong><span>DISCOVER · ASSESS · MIGRATE</span></div>
-        <div className="sih-demo-nav-title group-data-[collapsible=icon]:hidden">Evidence workspaces</div>
-        <Button onClick={() => setSearchOpen(true)} variant="outline" className="sih-demo-search mb-4 w-full justify-start group-data-[collapsible=icon]:justify-center" aria-label="Search workspace"><Search className="h-4 w-4 shrink-0" /><span className="group-data-[collapsible=icon]:hidden">Search evidence</span><kbd className="ml-auto rounded border px-1.5 py-0.5 text-[10px] group-data-[collapsible=icon]:hidden">⌘K</kbd></Button>
-        <SidebarMenu className="sih-demo-nav">{menuItems.map((item, index) => <SidebarMenuItem key={item.path}><SidebarMenuButton isActive={baseLocation === item.path} onClick={() => navigate(item.path)} tooltip={item.label} className="sih-demo-nav-item"><span className="sih-demo-nav-index group-data-[collapsible=icon]:hidden">{String(index + 1).padStart(2, "0")}</span><item.icon className="h-4 w-4 shrink-0" /><span>{item.label}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu>
-        <div className="sih-demo-sidebar-rule" />
-        <SidebarMenu><SidebarMenuItem><SidebarMenuButton onClick={openRemediationQueue} tooltip="Open Remediation Queue" className="sih-demo-queue-link"><FlaskConical className="h-4 w-4 shrink-0" /><span>Remediation Queue</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
+        <Button onClick={() => setSearchOpen(true)} variant="outline" className="sih-demo-search w-full justify-start group-data-[collapsible=icon]:justify-center" aria-label="Search workspace"><Search className="h-4 w-4 shrink-0" /><span className="group-data-[collapsible=icon]:hidden">Search</span><kbd className="ml-auto group-data-[collapsible=icon]:hidden">Ctrl K</kbd></Button>
+        {[
+          { label: "Workspace", items: menuItems.filter(item => item.path === "/" || item.path === "/history") },
+          { label: "Discovery", items: menuItems.filter(item => ["/inventory", "/graph"].includes(item.path)) },
+          { label: "Assessment", items: menuItems.filter(item => ["/migration", "/pqc-dashboard", "/reports"].includes(item.path)) },
+        ].map(group => <div key={group.label} className="ecdat-nav-group"><div className="sih-demo-nav-title group-data-[collapsible=icon]:hidden">{group.label}</div><SidebarMenu className="sih-demo-nav">{group.items.map(item => <SidebarMenuItem key={item.path}><WorkspaceNavigationButton isActive={baseLocation === item.path} onClick={() => navigate(item.path)} tooltip={item.label} className="sih-demo-nav-item"><item.icon className="h-4 w-4 shrink-0" /><span>{item.label}</span></WorkspaceNavigationButton></SidebarMenuItem>)}</SidebarMenu></div>)}
+        <div className="ecdat-nav-group"><div className="sih-demo-nav-title group-data-[collapsible=icon]:hidden">Remediation</div><SidebarMenu><SidebarMenuItem><WorkspaceNavigationButton onClick={openRemediationQueue} isActive={baseLocation.startsWith("/remediation")} tooltip="Remediation queue" className="sih-demo-nav-item"><FlaskConical className="h-4 w-4 shrink-0" /><span>Remediation queue</span></WorkspaceNavigationButton></SidebarMenuItem></SidebarMenu></div>
       </SidebarContent>
       <SidebarFooter className="sih-demo-sidebar-footer">
-        <div className="flex gap-2"><Button onClick={toggleTheme} variant="outline" className="sih-demo-theme flex-1 group-data-[collapsible=icon]:justify-center" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}<span className="group-data-[collapsible=icon]:hidden">{theme === "dark" ? "Light theme" : "Dark theme"}</span></Button><Button onClick={() => setNotificationOpen(true)} variant="outline" size="icon" className="sih-demo-icon-button relative" aria-label="Open active risk notifications"><Bell className="h-4 w-4" />{notifications.length ? <span className="sih-demo-notification-count">{notifications.length}</span> : null}</Button></div>
-        <div className="sih-demo-account">{loading ? <div className="h-9 animate-pulse rounded-md bg-white/5" /> : user ? <><Avatar className="h-8 w-8 border border-[#fdc448]/40"><AvatarFallback className="bg-[#fc4c1f] text-xs font-bold text-white">{user.name?.slice(0, 1).toUpperCase() ?? "E"}</AvatarFallback></Avatar><div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-xs font-semibold text-white">{user.name ?? "ECDAT user"}</p><p className="truncate text-[10px] uppercase tracking-[.12em] text-slate-500">Protected history</p></div><button onClick={logout} className="text-slate-500 transition hover:text-white group-data-[collapsible=icon]:hidden" aria-label="Sign out"><LogOut className="h-4 w-4" /></button></> : <Button onClick={() => startLogin()} variant="outline" className="sih-demo-signin w-full group-data-[collapsible=icon]:justify-center"><ShieldCheck className="h-4 w-4" /><span className="group-data-[collapsible=icon]:hidden">Sign in with Google</span></Button>}</div>
+        <div className="sih-demo-account">{loading ? <div className="h-8 animate-pulse rounded-md bg-white/5" /> : user ? <><Avatar className="h-8 w-8"><AvatarFallback className="bg-[#FF6B35] text-xs font-bold text-[#101012]">{user.name?.slice(0, 1).toUpperCase() ?? "E"}</AvatarFallback></Avatar><div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-xs font-semibold text-white">{user.name ?? "ECDAT user"}</p><p className="truncate text-xs text-slate-500">Protected workspace</p></div><button onClick={logout} className="ecdat-toolbar-button group-data-[collapsible=icon]:hidden" aria-label="Sign out" title="Sign out"><LogOut className="h-4 w-4" /></button></> : <Button onClick={() => startLogin()} variant="outline" className="w-full"><ShieldCheck className="h-4 w-4" /><span className="group-data-[collapsible=icon]:hidden">Sign in</span></Button>}</div>
       </SidebarFooter>
+      {sidebarOpen && <WorkspaceResizeHandle label="Resize sidebar" width={sidebarWidth} min={184} max={300} onResize={setSidebarWidth} className="ecdat-sidebar-resize" />}
     </Sidebar>
-    <SidebarInset className="min-h-screen bg-[#060606] text-slate-100">
-      <header className="sih-demo-mobile-header sticky top-0 z-30 flex h-16 items-center justify-between px-3 md:hidden"><div className="flex items-center gap-3"><SidebarTrigger /><span className="flex items-center gap-1.5"><EcdatMark decorative className="h-8 w-8" /><EcdatWordmark className="w-24" /></span></div><div className="flex items-center gap-2"><Button onClick={() => setSearchOpen(true)} variant="outline" size="icon" className="sih-demo-icon-button h-9 w-9" aria-label="Search workspace"><Search className="h-3.5 w-3.5" /></Button><Button onClick={toggleTheme} variant="outline" size="icon" className="sih-demo-theme h-9 w-9 p-0" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}</Button></div></header>
-      <main className="sih-demo-main min-h-screen p-4 md:p-7 lg:p-9">{children}</main>
+    <SidebarInset className="ecdat-workspace-inset min-w-0">
+      <header className="ecdat-topbar">
+        <div className="ecdat-topbar-context"><SidebarTrigger className="ecdat-toolbar-button" /><span className="ecdat-mobile-brand"><EcdatMark decorative className="h-8 w-8" /></span><div className="ecdat-active-context"><span className="ecdat-context-label">Active assessment</span><button title={workspace.displayName} className="ecdat-context-name" onClick={() => navigate("/history")}><span className="truncate">{workspace.displayName}</span><ChevronRight className="h-3 w-3 shrink-0" /></button></div><span className="ecdat-context-status">{workspace.isLoading ? "Loading" : workspace.usingSavedScan ? "Saved" : "Preview"}</span></div>
+        <div className="ecdat-topbar-actions">
+          <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button" title="Search (Ctrl + K)" aria-label="Search workspace" onClick={() => setSearchOpen(true)}><Search /></Button>
+          <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button" title={compact ? "Switch to comfortable density" : "Switch to compact density"} aria-label="Toggle compact display" aria-pressed={compact} onClick={() => setCompact(value => !value)}><Rows3 /></Button>
+          <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button" title="Toggle theme" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={toggleTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button>
+          <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button relative" title="Risk notifications" aria-label="Open active risk notifications" onClick={() => setNotificationOpen(true)}><Bell />{notifications.length > 0 && <span className="ecdat-notification-dot" />}</Button>
+          <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button" title="AI Crypto Analyst" aria-label="AI Crypto Analyst" aria-pressed={analystOpen} onClick={() => setAnalystOpen(value => !value)}><Sparkles /></Button>
+          {user && <WorkspacePageTour userKey={tourUserKey} routeKey={tourRoute} />}
+        </div>
+      </header>
+      <div className="ecdat-main-row">
+        <div className="sih-demo-main ecdat-main">{children}</div>
+        {analystOpen && <aside className="ecdat-analyst-panel" aria-label="AI analyst panel"><div className="ecdat-panel-heading"><strong>AI Crypto Analyst</strong><Button variant="ghost" size="icon-sm" aria-label="Close AI analyst" onClick={() => setAnalystOpen(false)}><X /></Button></div>{workspace.scanKey && workspace.usingSavedScan ? <CopilotPanel key={workspace.scanKey} scanKey={workspace.scanKey} onFocusFinding={key => navigate(`/inventory?finding=${encodeURIComponent(key)}`)} /> : <div className="p-4 space-y-2 text-sm text-muted-foreground"><p>Open a saved scan to ask questions about its evidence.</p><Button variant="outline" onClick={() => navigate("/history")}>Scan history</Button></div>}</aside>}
+      </div>
     </SidebarInset>
     <CommandDialog open={searchOpen} onOpenChange={setSearchOpen} title="Search ECDAT workspace" description="Search routes, observed scan evidence, and generated guidance." className="sih-demo-dialog sih-demo-command-dialog max-w-2xl text-slate-100"><CommandInput placeholder="Search routes, evidence, or PQC guidance…" /><CommandList><CommandEmpty className="text-slate-500">No workspace result found.</CommandEmpty>{(["Navigate", "Observed evidence", "Generated guidance"] as const).map(group => { const items = searchItems.filter(item => item.group === group); return items.length ? <CommandGroup key={group} heading={group}>{items.map(item => <CommandItem key={`${item.group}-${item.path}-${item.label}`} value={item.value} onSelect={() => navigate(item.path)} className="items-start py-3.5 text-slate-300 data-[selected=true]:bg-[#fc4c1f]/15 data-[selected=true]:text-white"><Search className="mt-0.5 h-3.5 w-3.5 text-[#fdc448]" /><span className="min-w-0"><span className="block truncate text-xs font-medium">{item.label}</span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{item.detail}</span></span>{item.group === "Navigate" ? <CommandShortcut className="shrink-0 self-center">GO</CommandShortcut> : null}</CommandItem>)}</CommandGroup> : null; })}</CommandList></CommandDialog>
     <Dialog open={notificationOpen} onOpenChange={setNotificationOpen}><DialogContent className="sih-demo-dialog max-w-md text-slate-100"><DialogHeader><DialogTitle className="flex items-center gap-2"><Bell className="h-4 w-4 text-[#fdc448]" />Active risk signals</DialogTitle><DialogDescription className="text-slate-500">Derived from the current scan’s critical or HNDL-qualified findings.</DialogDescription></DialogHeader><div className="space-y-2">{notifications.length ? notifications.map(finding => <button type="button" key={finding.findingKey} onClick={() => navigate(`/inventory?finding=${encodeURIComponent(finding.findingKey)}`)} className="sih-demo-notification-row"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#ff0003]" /><span><span className="block text-sm font-medium text-slate-100">{finding.assetName}</span><span className="mt-1 block text-xs text-slate-500">{finding.algorithm} · {finding.riskLevel} risk{finding.hndlExposure ? " · potential HNDL" : ""}</span></span></button>) : <p className="rounded-md border border-white/8 bg-white/[0.025] p-4 text-sm text-slate-500">No critical or HNDL-qualified signals are present in the active scan.</p>}</div></DialogContent></Dialog>
-    {user ? <WorkspacePageTour userKey={tourUserKey} routeKey={tourRoute} /> : null}
-    {initializing ? <div aria-hidden="true" className="sih-demo-boot pointer-events-none fixed inset-0 z-[80] grid place-items-center"><div className="flex flex-col items-center"><span className="sih-demo-boot-mark"><EcdatMark decorative /></span><EcdatWordmark className="mt-5 w-36" /><p className="mt-2 text-[10px] font-bold uppercase tracking-[.26em] text-[#fdc448]">Cryptographic intelligence workspace</p><span className="sih-demo-boot-line"><span /></span><p className="mt-3 text-[11px] text-slate-500">Establishing the evidence command deck</p></div></div> : null}
   </SidebarProvider>;
 }

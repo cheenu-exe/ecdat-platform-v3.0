@@ -3,6 +3,8 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { EcdatHeader } from "@/components/EcdatHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { WorkspaceState } from "@/components/WorkspaceState";
 import { Badge } from "@/components/ui/badge";
 import { startLogin } from "@/const";
 import { useActiveEcdatScan } from "@/hooks/useActiveEcdatScan";
@@ -10,7 +12,7 @@ import { type ScenarioId } from "@/lib/ecdatUi";
 import { isStaticDeployment } from "@/lib/staticDemo";
 import { staticScenarioCatalog } from "@/lib/staticDemoData";
 import { trpc } from "@/lib/trpc";
-import { Activity, ArrowRight, Clock3, GitBranch, History, LoaderCircle, Play, ScanSearch, ShieldAlert } from "lucide-react";
+import { ArrowRight, GitBranch, History, LoaderCircle, Play, Plus, ScanSearch, ShieldAlert } from "lucide-react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 
@@ -31,6 +33,7 @@ export default function Home() {
     window.localStorage.setItem("ecdat-last-scan", detail.scan.scanKey);
     await utils.ecdat.scans.invalidate();
     await utils.ecdat.detail.invalidate();
+    setShowNewScan(false);
     toast.success("Scan saved to your history.");
     setLocation("/inventory");
   };
@@ -65,49 +68,43 @@ export default function Home() {
     setLocation("/inventory");
   }
 
-  if (active.isLoading && !active.recentScans.length) {
-    return <div className="mx-auto max-w-6xl"><EcdatHeader eyebrow="Enterprise cryptographic discovery & analysis" title="Command Center" description="Your saved cryptographic assessments and current workspace." /><div className="mt-5 rounded-xl border border-white/10 bg-[#171719] p-5 text-sm text-slate-400">Loading your workspace…</div></div>;
-  }
+  if (active.hasError) return <WorkspaceState state="error" title="Workspace unavailable" description="The active assessment could not be loaded." onRetry={() => void active.retry()} />;
+  if (active.isLoading && !active.recentScans.length) return <WorkspaceState state="loading" title="Loading workspace" description="Resolving your saved assessments." />;
 
-  return <div className="mx-auto max-w-6xl space-y-5">
-    <EcdatHeader eyebrow="Enterprise cryptographic discovery & analysis" title="Command Center" description="A concise overview of your active assessment and recent workspace activity." />
-
-    <section className="rounded-xl border border-white/10 bg-[#171719] px-4 py-4 md:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0"><p className="text-sm text-slate-400">{isAuthenticated ? "Active assessment" : "Workspace preview"}</p><h2 className="mt-1 truncate font-display text-xl font-semibold text-white">{active.displayName}</h2><p className="mt-1 text-sm text-slate-400">{active.usingSavedScan ? "Your most recently selected saved assessment." : "Review the sample assessment or start a scan of your own."}</p></div>
-        <div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className="border-emerald-300/20 text-sm text-emerald-200">{active.usingSavedScan ? "Saved scan" : "Preview"}</Badge><Button onClick={() => setLocation("/inventory")} className="h-10 px-4">Open CBOM inventory <ArrowRight className="ml-2 h-4 w-4" /></Button></div>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          { label: "Cryptographic assets", value: active.totalAssets, tone: "text-white" },
-          { label: "Critical findings", value: active.criticalCount, tone: "text-rose-300" },
-          { label: "Quantum-vulnerable", value: active.quantumVulnerableCount, tone: "text-orange-300" },
-          { label: "PQC readiness", value: `${active.quantumReadiness}%`, tone: "text-emerald-300" },
-        ].map(metric => <div key={metric.label} className="rounded-lg border border-white/10 bg-black/15 px-3 py-3"><p className="text-sm text-slate-400">{metric.label}</p><p className={`mt-1 font-display text-2xl font-semibold ${metric.tone}`}>{metric.value}</p></div>)}
-      </div>
+  const metrics = [
+    { label: "Crypto assets", value: active.totalAssets, path: "/inventory", tone: "" },
+    { label: "Critical", value: active.criticalCount, path: "/inventory?risk=Critical", tone: "critical" },
+    { label: "Quantum vulnerable", value: active.quantumVulnerableCount, path: "/inventory?quantum=vulnerable", tone: "high" },
+    { label: "Potential HNDL", value: active.hndlCount, path: "/inventory?hndl=qualified", tone: "medium" },
+    { label: "PQC readiness", value: `${active.quantumReadiness}%`, path: "/pqc-dashboard", tone: "" },
+  ];
+  const priority = { Critical: 0, High: 1, Medium: 2, Low: 3 } as Record<string, number>;
+  const topFindings = [...active.findings].sort((a, b) => (priority[a.riskLevel] ?? 4) - (priority[b.riskLevel] ?? 4)).slice(0, 6);
+  return <div className="ecdat-home">
+    <div className="ecdat-page-actions"><EcdatHeader eyebrow="Workspace" title="Command Center" description="Review your active assessment and saved scans." /><Button onClick={() => setShowNewScan(true)}><Plus className="h-4 w-4" />New scan</Button></div>
+    <section className="ecdat-panel">
+      <div className="ecdat-panel-heading"><div className="min-w-0"><h2 className="truncate">{active.displayName}</h2><span className="ecdat-label">{active.usingSavedScan ? "Saved assessment" : "Seeded preview · not a live scan"}</span></div><Button variant="outline" size="sm" onClick={() => setLocation("/inventory")}>Inventory <ArrowRight /></Button></div>
+      <div className="ecdat-metric-strip">{metrics.map(metric => <button key={metric.label} className="ecdat-metric" onClick={() => setLocation(metric.path)}><span>{metric.label}</span><strong data-risk={metric.tone}>{metric.value}</strong></button>)}</div>
     </section>
-
-    <section className="grid gap-4 xl:grid-cols-[1.15fr_.85fr]">
-      <div className="rounded-xl border border-white/10 bg-[#171719] p-4 md:p-5">
-        <div className="flex items-center justify-between gap-3"><div><h2 className="font-display text-lg font-semibold text-white">Recent scans</h2><p className="mt-1 text-sm text-slate-400">Saved assessments in this account.</p></div><div className="flex items-center gap-2"><Button onClick={() => setShowNewScan(value => !value)} variant="outline" className="h-9 border-white/15 bg-white/[0.03] px-3 text-sm text-white"><ScanSearch className="mr-2 h-4 w-4" />New scan</Button><Button onClick={() => setLocation("/history")} variant="ghost" className="h-9 px-2 text-sm text-slate-300">View all <ArrowRight className="ml-1 h-4 w-4" /></Button></div></div>
-        {recent.length ? <div className="mt-3 divide-y divide-white/10">{recent.map((scan, index) => <button type="button" key={scan.scanKey} onClick={() => reopen(scan.scanKey)} className={`flex w-full items-center justify-between gap-3 rounded-md px-2 py-3 text-left transition hover:bg-white/[0.035] ${index === 0 ? "bg-white/[0.025]" : ""}`}><span className="flex min-w-0 items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/[0.035] text-[#fdc448]"><GitBranch className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-100">{scan.displayName}</span><span className="mt-1 block text-sm text-slate-400">{new Date(scan.createdAt).toLocaleDateString()} · {scan.totalAssets} assets · {scan.criticalCount} critical</span></span></span><span className="flex shrink-0 items-center gap-2"><Badge variant="outline" className="border-emerald-300/20 text-emerald-200">{scan.status}</Badge><ArrowRight className="h-4 w-4 text-slate-500" /></span></button>)}</div> : <div className="mt-4 rounded-lg border border-dashed border-white/15 px-4 py-8 text-center"><History className="mx-auto h-6 w-6 text-slate-500" /><p className="mt-2 text-sm font-medium text-white">No saved scans yet</p><p className="mt-1 text-sm text-slate-400">Start a scan to build your assessment history.</p></div>}
-      </div>
-
-      <div className="rounded-xl border border-white/10 bg-[#171719] p-4 md:p-5">
-        <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#fc4c1f]/15 text-orange-200"><Activity className="h-4 w-4" /></span><div><h2 className="font-display text-lg font-semibold text-white">Recent activity</h2><p className="mt-1 text-sm text-slate-400">Signals from the active assessment.</p></div></div>
-        {activity.length ? <div className="mt-5 space-y-4">{activity.map(item => <div key={item.title} className="flex gap-3"><span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${item.tone === "warning" ? "bg-amber-300" : item.tone === "success" ? "bg-emerald-300" : "bg-[#fc4c1f]"}`} /><div className="min-w-0"><p className="text-sm font-semibold text-slate-100">{item.title}</p><p className="mt-1 text-sm leading-5 text-slate-400">{item.detail}</p></div></div>)}</div> : <p className="mt-5 rounded-lg border border-dashed border-white/15 p-4 text-sm text-slate-400">No recent assessment activity is available.</p>}
-        {active.repositoryOutcome?.coverageIncomplete ? <div className="mt-5 flex gap-2 rounded-lg border border-amber-300/20 bg-amber-200/[0.05] p-3 text-sm text-amber-100"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span>Discovery coverage is incomplete. Review scan scope in the inventory.</span></div> : null}
-      </div>
+    {active.repositoryOutcome?.coverageIncomplete && <div className="ecdat-warning"><ShieldAlert className="h-4 w-4 shrink-0" />Discovery coverage is incomplete. Review the inspected scope before relying on this assessment.</div>}
+    <div className="ecdat-overview-grid">
+      <section className="ecdat-panel min-w-0"><div className="ecdat-panel-heading"><h2>Priority findings</h2><Button variant="ghost" size="sm" onClick={() => setLocation("/inventory")}>View inventory <ArrowRight /></Button></div>
+        {topFindings.length ? <div className="ecdat-table-scroll"><table className="ecdat-data-table"><thead><tr><th>Risk</th><th>Asset</th><th>Algorithm</th><th>Confidence</th></tr></thead><tbody>{topFindings.map(f => <tr key={f.findingKey}><td><span className="ecdat-risk" data-risk={f.riskLevel.toLowerCase()}>{f.riskLevel}</span></td><td><button className="ecdat-table-link" onClick={() => setLocation(`/inventory?finding=${encodeURIComponent(f.findingKey)}`)}>{f.assetName}</button></td><td className="font-mono">{f.algorithm}</td><td>{f.confidence}%</td></tr>)}</tbody></table></div> : <p className="ecdat-empty">No findings in this assessment.</p>}
+      </section>
+      <section className="ecdat-panel min-w-0"><div className="ecdat-panel-heading"><h2>Assessment activity</h2></div>{activity.length ? <div className="ecdat-activity-list">{activity.map(item => <div key={item.title}><span className="ecdat-activity-dot" data-tone={item.tone} /><div><strong>{item.title}</strong><p>{item.detail}</p></div></div>)}</div> : <p className="ecdat-empty">No assessment activity yet.</p>}</section>
+    </div>
+    <section className="ecdat-panel"><div className="ecdat-panel-heading"><h2>Recent scans</h2><Button variant="ghost" size="sm" onClick={() => setLocation("/history")}>View history <ArrowRight /></Button></div>
+      {recent.length ? <div className="ecdat-table-scroll"><table className="ecdat-data-table"><thead><tr><th>Assessment</th><th>Created</th><th>Assets</th><th>Critical</th><th>Status</th><th></th></tr></thead><tbody>{recent.map(scan => <tr key={scan.scanKey}><td><button className="ecdat-table-link flex items-center gap-2" onClick={() => reopen(scan.scanKey)}><GitBranch className="h-4 w-4 shrink-0" />{scan.displayName}</button></td><td>{new Date(scan.createdAt).toLocaleDateString()}</td><td>{scan.totalAssets}</td><td>{scan.criticalCount}</td><td><Badge variant="outline">{scan.status}</Badge></td><td><Button variant="ghost" size="sm" onClick={() => reopen(scan.scanKey)}>Open <ArrowRight /></Button></td></tr>)}</tbody></table></div> : <div className="ecdat-empty"><History className="h-5 w-5" /><p>No saved scans yet.</p><Button variant="outline" size="sm" onClick={() => setShowNewScan(true)}>Start your first scan</Button></div>}
     </section>
-
-    {showNewScan ? <section className="rounded-xl border border-white/10 bg-[#171719] p-4 md:p-5">
-      <div className="flex items-center gap-2"><ScanSearch className="h-5 w-5 text-[#fdc448]" /><h2 className="font-display text-lg font-semibold text-white">Start a new scan</h2></div>
-      <p className="mt-1 text-sm text-slate-400">Analyze a public GitHub repository or choose a demonstration scenario. Submitted code is not executed.</p>
-      <label className="mt-4 block text-sm font-medium text-slate-300" htmlFor="repository-url">GitHub repository URL <span className="font-normal text-slate-500">(optional)</span></label>
-      <Input id="repository-url" value={repositoryUrl} onChange={event => setRepositoryUrl(event.target.value)} placeholder="https://github.com/owner/repository" className="mt-2 h-11 border-white/15 bg-black/20 text-sm text-white placeholder:text-slate-500" />
-      {!hasUrl ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{scenarios.map(item => <button type="button" key={item.id} onClick={() => setScenario(item.id as ScenarioId)} aria-pressed={scenario === item.id} className={`rounded-lg border px-3 py-3 text-left text-sm transition ${scenario === item.id ? "border-[#fdc448]/45 bg-[#fdc448]/10 text-white" : "border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/[0.05]"}`}><span className="font-medium">{item.label}</span></button>)}</div> : null}
-      {scanError ? <p role="alert" className="mt-3 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-200">{scanError}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2"><Button onClick={startScan} disabled={busy || authLoading} className="h-10 px-5">{busy ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />Scanning…</> : <><Play className="mr-2 h-4 w-4" />{isAuthenticated ? "Start scan" : "Sign in to scan"}</>}</Button><Button variant="ghost" onClick={() => setShowNewScan(false)} className="h-10 text-slate-400">Cancel</Button></div>
-    </section> : null}
+    <Dialog open={showNewScan} onOpenChange={open => { if (!busy) setShowNewScan(open); }}>
+      <DialogContent className="ecdat-scan-dialog max-w-lg">
+        <DialogHeader><DialogTitle>New scan</DialogTitle><DialogDescription>Analyze a public GitHub repository or select a demonstration scenario. Source code is not executed.</DialogDescription></DialogHeader>
+        <label className="text-sm font-medium" htmlFor="repository-url">GitHub repository URL (optional)</label>
+        <Input id="repository-url" value={repositoryUrl} disabled={busy} onChange={event => setRepositoryUrl(event.target.value)} placeholder="https://github.com/owner/repository" />
+        {!hasUrl && <div className="grid grid-cols-2 gap-2">{scenarios.map(item => <button type="button" disabled={busy} key={item.id} onClick={() => setScenario(item.id as ScenarioId)} aria-pressed={scenario === item.id} className="ecdat-scenario-choice">{item.label}</button>)}</div>}
+        {scanError && <p role="alert" className="ecdat-warning">{scanError}</p>}
+        <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => setShowNewScan(false)}>Cancel</Button><Button onClick={startScan} disabled={busy || authLoading || (!hasUrl && !scenarios.length)}>{busy ? <><LoaderCircle className="animate-spin" />Scanning…</> : <><Play />{isAuthenticated ? "Start scan" : "Sign in to scan"}</>}</Button></div>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

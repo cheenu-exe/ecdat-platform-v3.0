@@ -56,3 +56,16 @@
   .ecdat-auth-labels { margin-top:20px; padding-top:15px; }
   .ecdat-auth-footer { font-size:10px; }
 }
+
+/* Quiet workspace entry, using ECDAT's own brand colors. */
+.ecdat-auth { background: #101012 !important; font-family: Inter, system-ui, sans-serif; }
+.ecdat-auth::before, .ecdat-auth::after, .ecdat-auth-panel::before { display: none !important; }
+.ecdat-auth-panel { background: #1b1b1e; border-color: #2d2d31; border-radius: 10px; box-shadow: none; }
+.ecdat-auth-intro h1 { font-family: Inter, system-ui, sans-serif; font-size: clamp(38px, 5vw, 64px); line-height: 1.1; letter-spacing: -.045em; }
+.ecdat-auth-panel h2 { font-family: Inter, system-ui, sans-serif; font-weight: 650; }
+.ecdat-auth-lock { border-radius: 7px; margin-bottom: 16px; border: 1px solid #403028; color: #ff6b35; background: #ff6b3512; }
+.ecdat-auth-brand small, .ecdat-auth-kicker { color: #a1a1aa; }
+.ecdat-auth-kicker span { background: #ff6b35; box-shadow: none; }
+.ecdat-auth-google { border-radius: 6px; }
+.ecdat-auth-intro p, .ecdat-auth-panel p, .ecdat-auth-note { color: #a1a1aa; }
+.ecdat-auth-labels { color: #a1a1aa; border-color: #2d2d31; }
