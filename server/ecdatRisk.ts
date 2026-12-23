@@ -34,6 +34,7 @@ export function isPotentialHndlExposure(input: {
 
 export function evaluateFindingRisk(input: {
   quantumVulnerable: boolean;
+  classicalRisk?: string;
   sensitivity: string;
   fallbackDataLifetimeYears: number;
   fallbackMigrationMonths: number;
@@ -44,8 +45,13 @@ export function evaluateFindingRisk(input: {
   const dataLifetimeYears = input.dataLifetimeOverrideYears ?? input.fallbackDataLifetimeYears;
   const migrationMonths = input.migrationOverrideMonths ?? input.fallbackMigrationMonths;
   const mosca = scoreMoscaRisk(dataLifetimeYears, migrationMonths, input.crqcHorizonYears);
+  const levels: RiskLevel[] = ["Low", "Medium", "High", "Critical"];
+  const classicalIndex = levels.indexOf(input.classicalRisk as RiskLevel);
+  const planningIndex = input.quantumVulnerable ? levels.indexOf(mosca.level) : 0;
+  const level = levels[Math.max(0, classicalIndex, planningIndex)];
   return {
     ...mosca,
+    level,
     dataLifetimeYears,
     migrationMonths,
     hndlExposure: isPotentialHndlExposure({

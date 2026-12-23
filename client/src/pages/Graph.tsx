@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Breadcrumb, EcdatHeader } from "@/components/EcdatHeader";
 import { WorkspaceState } from "@/components/WorkspaceState";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,8 @@ function GraphEdge({ edge, active, impact }: { edge: ReturnType<typeof buildEdge
 export default function Graph() {
   const workspace = useActiveEcdatScan();
   const [, setLocation] = useLocation();
-  const requestedFinding = useMemo(() => new URLSearchParams(window.location.search).get("finding"), []);
+  const search = useSearch();
+  const requestedFinding = new URLSearchParams(search).get("finding");
   const [selected, setSelected] = useState<string | null>(null);
   const [graphMode, setGraphMode] = useState<ProgressiveGraphMode>("overview");
   const [appFilter, setAppFilter] = useState("all");
@@ -57,10 +58,10 @@ export default function Graph() {
   const serviceNodes = useMemo(() => nodes.filter(node => node.type === "service"), [nodes]);
 
   useEffect(() => {
-    if (!requestedFinding || selected) return;
+    if (!requestedFinding) return;
     const match = nodes.find(node => node.findingKeys.includes(requestedFinding));
     if (match) { setSelected(match.id); setGraphMode("explore"); setExpandedNodes(new Set()); }
-  }, [nodes, requestedFinding, selected]);
+  }, [nodes, requestedFinding]);
 
   const filteredRelationships = useMemo(() => {
     if (appFilter === "all") return workspace.relationships;
@@ -118,13 +119,13 @@ export default function Graph() {
 
   if (workspace.hasError) return <WorkspaceState state="error" title="Dependency graph is unavailable" description="The current relationship evidence could not be retrieved." onRetry={() => void workspace.retry()} />;
   if (workspace.isLoading && !workspace.relationships.length) return <WorkspaceState state="loading" title="Building the dependency graph" description="Connecting observed services, libraries, algorithms, certificates, endpoints, and data paths." />;
-  if (!workspace.relationships.length) return <WorkspaceState state="empty" title="No relationship evidence yet" description="Run a seeded scan to populate the service, library, algorithm, certificate, endpoint, and data graph." />;
+  if (!workspace.relationships.length) return <WorkspaceState state="empty" title="No relationship evidence yet" description="Run a repository assessment or explicitly save a demo to populate the service, library, algorithm, certificate, endpoint, and data graph." />;
 
   return <div className="mx-auto max-w-[1620px]">
     <Breadcrumb section="Dependency graph" />
-    <EcdatHeader eyebrow="Dependency intelligence" title="Dependency graph" description="Every visible node and relationship is derived from the active scan. The highlighted chain is an observed relationship lens, not a runtime-reachability or exploit claim." />
+    <EcdatHeader eyebrow="Dependency intelligence" title="Dependency graph" description="Every visible node and relationship is derived from the active scan. Some links are inferred from findings; the highlighted chain is an illustrative relationship lens, not a runtime-reachability or exploit claim." />
 
-    <div className="ecdat-graph-toolbar mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-white/8 bg-[#091423] p-3">
+    <div data-tour="graph-controls" className="ecdat-graph-toolbar mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-white/8 bg-[#091423] p-3">
       <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-[#06101c] px-3 py-2 text-xs text-slate-400">Application scope
           <select value={appFilter} onChange={event => { setAppFilter(event.target.value); setSelected(null); setGraphMode("overview"); setExpandedNodes(new Set()); }} className="ml-auto min-w-0 flex-1 bg-transparent text-right text-xs text-slate-100 outline-none">
           <option value="all">All observed services</option>
@@ -150,7 +151,7 @@ export default function Graph() {
       </div>
     </div>
 
-    <div ref={graphFrameRef} className={`relative mt-5 grid gap-5 overflow-hidden bg-[#091423] ${fullscreen ? "h-screen grid-cols-[minmax(0,1fr)_360px] p-5 md:p-6" : "rounded-3xl border border-white/8 xl:grid-cols-[minmax(0,1fr)_320px]"}`}>
+    <div data-tour="graph-canvas" ref={graphFrameRef} className={`relative mt-5 grid gap-5 overflow-hidden bg-[#091423] ${fullscreen ? "h-screen grid-cols-[minmax(0,1fr)_360px] p-5 md:p-6" : "rounded-3xl border border-white/8 xl:grid-cols-[minmax(0,1fr)_320px]"}`}>
       <section className={`min-h-0 overflow-hidden border border-white/8 bg-[radial-gradient(circle_at_48%_0%,rgba(34,211,238,0.1),transparent_38%),#091423] ${fullscreen ? "rounded-2xl" : "rounded-3xl"}`}>
         <div className="overflow-x-auto">
         <svg ref={svgRef} className={`${fullscreen ? "h-[calc(100vh-7rem)] min-h-[590px]" : "h-[590px]"} min-w-[620px] w-full touch-none select-none cursor-grab active:cursor-grabbing`} viewBox="0 0 1120 620" role="img" aria-label="Interactive graph of observed cryptographic relationships. Drag blank graph space to pan. Use the visible controls to zoom." onPointerDown={event => { dragOrigin.current = { x: event.clientX, y: event.clientY, panX: transform.x, panY: transform.y, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { const origin = dragOrigin.current; if (!origin) return; const rect = event.currentTarget.getBoundingClientRect(); const dx = (event.clientX - origin.x) * (1120 / rect.width); const dy = (event.clientY - origin.y) * (620 / rect.height); if (Math.abs(dx) + Math.abs(dy) > 3) origin.moved = true; setTransform(current => panGraphViewport({ ...current, x: origin.panX, y: origin.panY }, dx, dy)); }} onPointerUp={event => { if (!dragOrigin.current) return; dragOrigin.current = null; event.currentTarget.releasePointerCapture(event.pointerId); }} onPointerCancel={() => { dragOrigin.current = null; }}>
@@ -170,7 +171,7 @@ export default function Graph() {
 
       <aside className={`graph-context-panel border border-white/8 bg-[#091423] p-5 ${fullscreen ? "h-[calc(100vh-2.5rem)] overflow-y-auto rounded-2xl" : "rounded-3xl"}`}>
         {fullscreen ? <Button type="button" size="sm" variant="outline" onClick={() => void toggleFullscreen()} aria-label={fullscreenLabels.ariaLabel} className="mb-5 w-full border-white/15 bg-[#06101c] text-slate-200 hover:bg-white/10"><Minimize2 className="mr-2 h-3.5 w-3.5" />{fullscreenLabels.action}</Button> : null}
-        {selectedNode && blast ? <BlastRadiusPanel node={selectedNode} blast={blast} mode={graphMode} onTrace={() => setGraphMode("impact")} onOverview={() => { setSelected(null); setGraphMode("overview"); setExpandedNodes(new Set()); }} onInventory={() => setLocation(`/inventory${selectedFindingKey ? `?finding=${selectedFindingKey}` : ""}`)} onRoadmap={() => setLocation(`/migration${selectedFindingKey ? `?finding=${selectedFindingKey}` : ""}`)} onLab={() => { const finding = workspace.findings.find(item => item.findingKey === selectedFindingKey); if (finding) openFindingInLab(finding); }} /> : <GraphLegend />}
+        {selectedNode && blast ? <BlastRadiusPanel node={selectedNode} blast={blast} mode={graphMode} onTrace={() => setGraphMode("impact")} onOverview={() => { setSelected(null); setGraphMode("overview"); setExpandedNodes(new Set()); }} onInventory={() => setLocation(`/inventory${selectedFindingKey ? `?finding=${selectedFindingKey}` : ""}`)} onRoadmap={() => setLocation(`/migration${selectedFindingKey ? `?finding=${selectedFindingKey}` : ""}`)} onLab={() => { const finding = workspace.findings.find(item => item.findingKey === selectedFindingKey); if (finding) openFindingInLab(finding, workspace.scanKey); }} /> : <GraphLegend />}
       </aside>
     </div>
   </div>;

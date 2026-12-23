@@ -49,7 +49,7 @@ export default function Home() {
     ...(active.repositoryOutcome?.coverageIncomplete ? [{ tone: "warning", title: "Discovery coverage is incomplete", detail: "Review the inspected scope before relying on the assessment." }] : []),
     ...(active.hndlCount > 0 ? [{ tone: "warning", title: "Potential HNDL signals need review", detail: `${active.hndlCount} findings qualify under the current planning inputs.` }] : []),
     ...(active.recommendations.length > 0 ? [{ tone: "signal", title: "Migration candidates available", detail: `${active.recommendations.length} candidate paths generated from observed findings.` }] : []),
-    ...(active.totalAssets > 0 ? [{ tone: "success", title: "Saved scan context active", detail: `${active.displayName} · ${active.totalAssets} observed assets · ${active.findings.length} findings` }] : []),
+    ...(active.usingSavedScan && active.totalAssets > 0 ? [{ tone: "success", title: "Assessment context active", detail: `${active.displayName} · ${active.totalAssets} observed assets · ${active.findings.length} findings` }] : []),
   ].slice(0, 3);
 
   function startScan() {
@@ -71,21 +71,24 @@ export default function Home() {
   if (active.hasError) return <WorkspaceState state="error" title="Workspace unavailable" description="The active assessment could not be loaded." onRetry={() => void active.retry()} />;
   if (active.isLoading && !active.recentScans.length) return <WorkspaceState state="loading" title="Loading workspace" description="Resolving your saved assessments." />;
 
+  const scannerMetadata = active.detail.data?.assumptions.filter(row => ["repository-branch", "repository-commit", "repository-scanned-files", "repository-skipped-files", "repository-excluded-files"].includes(row.assumptionKey)) ?? [];
   const metrics = [
     { label: "Crypto assets", value: active.totalAssets, path: "/inventory", tone: "" },
     { label: "Critical", value: active.criticalCount, path: "/inventory?risk=Critical", tone: "critical" },
+    { label: "High risk", value: active.findings.filter(f => f.riskLevel === "High").length, path: "/inventory?risk=High", tone: "high" },
     { label: "Quantum vulnerable", value: active.quantumVulnerableCount, path: "/inventory?quantum=vulnerable", tone: "high" },
     { label: "Potential HNDL", value: active.hndlCount, path: "/inventory?hndl=qualified", tone: "medium" },
-    { label: "PQC readiness", value: `${active.quantumReadiness}%`, path: "/pqc-dashboard", tone: "" },
+    { label: "PQC planning score", value: active.usingSavedScan && active.repositoryOutcome?.outcome.readinessApplicable !== false ? `${active.quantumReadiness}%` : "—", path: "/pqc-dashboard", tone: "" },
   ];
   const priority = { Critical: 0, High: 1, Medium: 2, Low: 3 } as Record<string, number>;
   const topFindings = [...active.findings].sort((a, b) => (priority[a.riskLevel] ?? 4) - (priority[b.riskLevel] ?? 4)).slice(0, 6);
   return <div className="ecdat-home">
-    <div className="ecdat-page-actions"><EcdatHeader eyebrow="Workspace" title="Command Center" description="Review your active assessment and saved scans." /><Button onClick={() => setShowNewScan(true)}><Plus className="h-4 w-4" />New scan</Button></div>
-    <section className="ecdat-panel">
-      <div className="ecdat-panel-heading"><div className="min-w-0"><h2 className="truncate">{active.displayName}</h2><span className="ecdat-label">{active.usingSavedScan ? "Saved assessment" : "Seeded preview · not a live scan"}</span></div><Button variant="outline" size="sm" onClick={() => setLocation("/inventory")}>Inventory <ArrowRight /></Button></div>
-      <div className="ecdat-metric-strip">{metrics.map(metric => <button key={metric.label} className="ecdat-metric" onClick={() => setLocation(metric.path)}><span>{metric.label}</span><strong data-risk={metric.tone}>{metric.value}</strong></button>)}</div>
+    <div className="ecdat-page-actions"><EcdatHeader eyebrow="Workspace" title="Command Center" description="Review your active assessment and saved scans." /><Button data-tour="home-new-scan" onClick={() => setShowNewScan(true)}><Plus className="h-4 w-4" />New scan</Button></div>
+    <section className="ecdat-panel" data-tour="home-metrics">
+      <div className="ecdat-panel-heading"><div className="min-w-0"><h2 className="truncate">{active.displayName}</h2><span className="ecdat-label">{active.usingSavedScan ? (active.isDemo ? "Saved demonstration · not a live scan" : "Saved repository assessment") : "No assessment yet — start a scan"}</span></div><Button variant="outline" size="sm" onClick={() => setLocation("/inventory")}>Inventory <ArrowRight /></Button></div>
+      <div className="ecdat-metric-strip">{metrics.map(metric => <button key={metric.label} className="ecdat-metric" onClick={() => setLocation(metric.path)}><span>{metric.label}</span><strong data-risk={metric.tone}>{active.usingSavedScan ? metric.value : "—"}</strong></button>)}</div>
     </section>
+    {scannerMetadata.length > 0 && <section className="ecdat-panel"><div className="ecdat-panel-heading"><h2>Discovery scope</h2><span className="ecdat-label">Bounded static analysis</span></div><div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">{scannerMetadata.map(row => <div key={row.assumptionKey}><p className="ecdat-label">{row.label}</p><p className="break-all">{row.value}</p></div>)}</div></section>}
     {active.repositoryOutcome?.coverageIncomplete && <div className="ecdat-warning"><ShieldAlert className="h-4 w-4 shrink-0" />Discovery coverage is incomplete. Review the inspected scope before relying on this assessment.</div>}
     <div className="ecdat-overview-grid">
       <section className="ecdat-panel min-w-0"><div className="ecdat-panel-heading"><h2>Priority findings</h2><Button variant="ghost" size="sm" onClick={() => setLocation("/inventory")}>View inventory <ArrowRight /></Button></div>
@@ -93,7 +96,7 @@ export default function Home() {
       </section>
       <section className="ecdat-panel min-w-0"><div className="ecdat-panel-heading"><h2>Assessment activity</h2></div>{activity.length ? <div className="ecdat-activity-list">{activity.map(item => <div key={item.title}><span className="ecdat-activity-dot" data-tone={item.tone} /><div><strong>{item.title}</strong><p>{item.detail}</p></div></div>)}</div> : <p className="ecdat-empty">No assessment activity yet.</p>}</section>
     </div>
-    <section className="ecdat-panel"><div className="ecdat-panel-heading"><h2>Recent scans</h2><Button variant="ghost" size="sm" onClick={() => setLocation("/history")}>View history <ArrowRight /></Button></div>
+    <section data-tour="home-history" className="ecdat-panel"><div className="ecdat-panel-heading"><h2>Recent scans</h2><Button variant="ghost" size="sm" onClick={() => setLocation("/history")}>View history <ArrowRight /></Button></div>
       {recent.length ? <div className="ecdat-table-scroll"><table className="ecdat-data-table"><thead><tr><th>Assessment</th><th>Created</th><th>Assets</th><th>Critical</th><th>Status</th><th></th></tr></thead><tbody>{recent.map(scan => <tr key={scan.scanKey}><td><button className="ecdat-table-link flex items-center gap-2" onClick={() => reopen(scan.scanKey)}><GitBranch className="h-4 w-4 shrink-0" />{scan.displayName}</button></td><td>{new Date(scan.createdAt).toLocaleDateString()}</td><td>{scan.totalAssets}</td><td>{scan.criticalCount}</td><td><Badge variant="outline">{scan.status}</Badge></td><td><Button variant="ghost" size="sm" onClick={() => reopen(scan.scanKey)}>Open <ArrowRight /></Button></td></tr>)}</tbody></table></div> : <div className="ecdat-empty"><History className="h-5 w-5" /><p>No saved scans yet.</p><Button variant="outline" size="sm" onClick={() => setShowNewScan(true)}>Start your first scan</Button></div>}
     </section>
     <Dialog open={showNewScan} onOpenChange={open => { if (!busy) setShowNewScan(open); }}>

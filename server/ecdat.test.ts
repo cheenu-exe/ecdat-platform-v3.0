@@ -84,3 +84,14 @@ describe("ECDAT risk intelligence", () => {
     expect(scenario.relationships.some(edge => edge.relationship === "ISSUES")).toBe(true);
   });
 });
+
+describe("risk classification boundaries", () => {
+  it("does not apply quantum timeline severity to a non-quantum-vulnerable finding", () => {
+    const result = evaluateFindingRisk({ quantumVulnerable: false, classicalRisk: "Low", sensitivity: "Confidential", fallbackDataLifetimeYears: 30, fallbackMigrationMonths: 24, crqcHorizonYears: 9 });
+    expect(result.level).toBe("Low");
+    expect(result.hndlExposure).toBe(false);
+  });
+  it("preserves observed classical risk independently of quantum planning margin", () => {
+    expect(evaluateFindingRisk({ quantumVulnerable: false, classicalRisk: "High", sensitivity: "Not classified", fallbackDataLifetimeYears: 1, fallbackMigrationMonths: 1, crqcHorizonYears: 9 }).level).toBe("High");
+  });
+});

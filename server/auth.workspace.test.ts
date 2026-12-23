@@ -20,6 +20,7 @@ describe("Workspace authentication", () => {
     await expect(caller.ecdat.preview({scenario: "python-web"})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(caller.ecdat.previewExport({scenario: "python-web"})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(caller.ecdat.scans()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller.ecdat.updateMigrationPlan({scanKey: "owned-by-others", clear: true})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
   it("retains existing preview and export for signed-in accounts", async () => {
     const caller = appRouter.createCaller(member);

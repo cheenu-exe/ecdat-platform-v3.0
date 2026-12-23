@@ -1,26 +1,26 @@
+import { lazy, Suspense, useEffect } from "react";
 import AuthGate from "./components/AuthGate";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import DashboardLayout from "./components/DashboardLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Graph from "./pages/Graph";
-import Home from "./pages/Home";
-import Inventory from "./pages/Inventory";
-import Migration from "./pages/Migration";
+const Graph = lazy(() => import("./pages/Graph"));
+const Home = lazy(() => import("./pages/Home"));
+const Inventory = lazy(() => import("./pages/Inventory"));
+const Migration = lazy(() => import("./pages/Migration"));
 import NotFound from "./pages/NotFound";
-import PqcDashboard from "./pages/PqcDashboard";
-import RemediationLab from "./pages/RemediationLab";
-import RemediationQueue from "./pages/RemediationQueue";
-import Reports from "./pages/Reports";
-import ScanHistory from "./pages/ScanHistory";
+const PqcDashboard = lazy(() => import("./pages/PqcDashboard"));
+const RemediationLab = lazy(() => import("./pages/RemediationLab"));
+const RemediationQueue = lazy(() => import("./pages/RemediationQueue"));
+const Reports = lazy(() => import("./pages/Reports"));
+const ScanHistory = lazy(() => import("./pages/ScanHistory"));
 import { Route, Switch, Router as WouterRouter } from "wouter";
 
 const appBase = import.meta.env.BASE_URL.replace(/\/$/, "");
-import { useEffect } from "react";
 
 function LegacyDescentRedirect() {
-  useEffect(() => { window.location.replace(`${appBase}/remediation-queue/scan-104`); }, []);
+  useEffect(() => { window.location.replace(`${appBase}/remediation-queue`); }, []);
   return <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#1b1b1c] p-6 text-center text-sm text-slate-400">Opening the Remediation Queue…</div>;
 }
 
@@ -30,7 +30,7 @@ function LegacyPqcDemoRedirect() {
 }
 
 function Router() {
-  return <WouterRouter base={appBase}><DashboardLayout><Switch>
+  return <WouterRouter base={appBase}><DashboardLayout><Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading workspace page…</div>}><Switch>
     <Route path="/" component={Home} />
     <Route path="/inventory" component={Inventory} />
     <Route path="/graph" component={Graph} />
@@ -49,7 +49,7 @@ function Router() {
     <Route path="/descent" component={LegacyDescentRedirect} />
     <Route path="/404" component={NotFound} />
     <Route component={NotFound} />
-  </Switch></DashboardLayout></WouterRouter>;
+  </Switch></Suspense></DashboardLayout></WouterRouter>;
 }
 
 export default function App() {

@@ -12,16 +12,11 @@ type LabLaunchableFinding = {
   confidence: number;
 };
 
-function routePart(value: string | undefined, fallback: string) {
-  const normalized = value?.trim().replace(/[^a-zA-Z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
-  return normalized || fallback;
-}
-
-export function openFindingInLab(finding: LabLaunchableFinding) {
-  const scanId = "scan-104";
-  window.open(`/remediation-lab.html?scanId=${encodeURIComponent(routePart(scanId, "scan-104"))}&findingId=${encodeURIComponent(routePart(finding.findingKey, "finding-rsa-017"))}`, "_blank", "noopener,noreferrer");
+export function openFindingInLab(finding: LabLaunchableFinding, scanKey?: string) {
+  if (!scanKey) return;
+  window.location.assign(`/remediation-lab/${encodeURIComponent(scanKey)}/${encodeURIComponent(finding.findingKey)}`);
 }
 
 export function remediationQueueUrl(scanKey?: string | null) {
-  return `/remediation-queue/${encodeURIComponent(scanKey?.trim() || "scan-104")}`;
+  return scanKey ? `/remediation-queue/${encodeURIComponent(scanKey)}` : "/remediation-queue";
 }

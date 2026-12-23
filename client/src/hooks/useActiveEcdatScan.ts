@@ -1,8 +1,10 @@
+import { useEffect } from "react";
+import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { defaultScenario } from "@/lib/ecdatUi";
 import { getStaticScenario, isStaticDeployment } from "@/lib/staticDemo";
 import { trpc } from "@/lib/trpc";
-import { chooseActiveSource, selectLatestScanKey } from "@/lib/activeScanSelection";
+import { selectLatestScanKey } from "@/lib/activeScanSelection";
 import { outcomeFromRepositoryScan } from "@/lib/repositoryOutcome";
 import type { RepositoryContextSignal, RepositoryOutcome } from "@shared/repositoryOutcome";
 
@@ -23,13 +25,17 @@ type ActiveScanView = {
 
 export function useActiveEcdatScan() {
   const { isAuthenticated } = useAuth();
+  const [location] = useLocation();
+  const routeScan = location.match(/^\/remediation-(?:queue|lab)\/([^/]+)/)?.[1];
+  const explicitScanKey = routeScan;
   const qaState = typeof window !== "undefined" && import.meta.env.DEV
     ? new URLSearchParams(window.location.search).get("qaState")
     : null;
   const scans = trpc.ecdat.scans.useQuery(undefined, { enabled: isAuthenticated && !isStaticDeployment });
-  const scanKey = selectLatestScanKey(scans.data, isAuthenticated);
-  const detail = trpc.ecdat.detail.useQuery({ scanKey: scanKey ?? "pending" }, { enabled: Boolean(scanKey) && !isStaticDeployment });
-  const preview = trpc.ecdat.preview.useQuery({ scenario: defaultScenario }, { enabled: !isStaticDeployment });
+  const scanKey = explicitScanKey ?? selectLatestScanKey(scans.data, isAuthenticated);
+  const detail = trpc.ecdat.detail.useQuery({ scanKey: scanKey ?? "pending" }, { enabled: Boolean(scanKey) && isAuthenticated && !isStaticDeployment });
+  useEffect(() => { if (explicitScanKey && detail.data?.scan.scanKey === explicitScanKey) { try { localStorage.setItem("ecdat-last-scan", explicitScanKey); } catch {} } }, [explicitScanKey, detail.data?.scan.scanKey]);
+  const preview = trpc.ecdat.preview.useQuery({ scenario: defaultScenario }, { enabled: qaState === "preview" && isAuthenticated && !isStaticDeployment });
   const saved: ActiveScanView | undefined = detail.data ? {
     displayName: detail.data.scan.displayName,
     totalAssets: detail.data.scan.totalAssets,
@@ -54,7 +60,7 @@ export function useActiveEcdatScan() {
     : staticPreview
       ? { ...staticPreview, assumptions: [] }
       : undefined;
-  const active = chooseActiveSource({ isAuthenticated, saved, fallback });
+  const active = isAuthenticated && saved ? saved : staticPreview ? fallback : undefined;
   const forceEmpty = qaState === "empty";
   const forceError = qaState === "error";
   const forceLoading = qaState === "loading";
@@ -62,13 +68,14 @@ export function useActiveEcdatScan() {
   const resolvedActive = forcePreview ? fallback : active;
   return {
     scanKey,
+    isDemo: Boolean(detail.data && detail.data.scan.scenario !== "repository-static"),
     isAuthenticated,
     usingSavedScan: Boolean(!forcePreview && isAuthenticated && saved),
     isForceLoading: forceLoading,
-    isLoading: forceLoading || (!forceEmpty && !forceError && (scans.isLoading || detail.isLoading || preview.isLoading)),
-    hasError: forceError || Boolean(scans.error || detail.error || preview.error),
-    retry: () => isStaticDeployment ? Promise.resolve() : Promise.all([scans.refetch(), detail.refetch(), preview.refetch()]),
-    displayName: resolvedActive?.displayName ?? "Loading scenario",
+    isLoading: forceLoading || (!forceEmpty && !forceError && (scans.isLoading || (Boolean(scanKey) && detail.isLoading) || (forcePreview && preview.isLoading))),
+    hasError: forceError || Boolean(scans.error || (scanKey && detail.error) || (forcePreview && preview.error)),
+    retry: () => isStaticDeployment ? Promise.resolve() : Promise.all([scans.refetch(), ...(scanKey ? [detail.refetch()] : []), ...(forcePreview ? [preview.refetch()] : [])]),
+    displayName: resolvedActive?.displayName ?? "No assessment selected",
     totalAssets: resolvedActive?.totalAssets ?? 0,
     criticalCount: resolvedActive?.criticalCount ?? 0,
     quantumVulnerableCount: resolvedActive?.quantumVulnerableCount ?? 0,

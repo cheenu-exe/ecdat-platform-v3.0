@@ -15,3 +15,12 @@ describe("buildCycloneDxOrientedCbom", () => {
     expect(cbom.components[0]?.properties).toEqual(expect.arrayContaining([{ name: "org.ecdat:algorithm", value: "RSA" }, { name: "org.ecdat:provenance", value: "Bounded text analysis" }]));
   });
 });
+
+describe("HTML report encoding", () => {
+  it("encodes untrusted source labels", async () => {
+    const { buildExecutiveHtml } = await import("./ecdatExport");
+    const report = buildExecutiveHtml({displayName: "<fixture>", criticalCount: 0, quantumVulnerableCount: 0, hndlCount: 0, quantumReadiness: 0, findings: []});
+    expect(report).toContain("&lt;fixture&gt;");
+    expect(report).not.toContain("<fixture>");
+  });
+});

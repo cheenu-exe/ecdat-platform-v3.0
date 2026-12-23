@@ -3,8 +3,8 @@ export type ScanIdentity = { scanKey: string };
 export function selectLatestScanKey(scans: ScanIdentity[] | undefined, isAuthenticated: boolean) {
   if (!isAuthenticated || !scans?.length) return undefined;
   if (typeof window !== "undefined") {
-    const requested = window.localStorage.getItem("ecdat-last-scan");
-    if (requested && scans.some(scan => scan.scanKey === requested)) return requested;
+    try { const requested = window.localStorage.getItem("ecdat-last-scan");
+    if (requested && scans.some(scan => scan.scanKey === requested)) return requested; } catch { /* fall back to latest owned scan */ }
   }
   return scans[0]?.scanKey;
 }

@@ -74,6 +74,7 @@ describe("repository scanner MVP", () => {
     const requests: string[] = [];
     const fetcher = async (url: string) => {
       requests.push(url);
+      if (url.includes("/commits/")) return { ok: true, status: 200, json: async () => ({ sha: "a".repeat(40), commit: { tree: { sha: "b".repeat(40) } } }), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
       if (url.includes("/repos/example/crypto-service") && !url.includes("/git/trees/")) return { ok: true, status: 200, json: async () => ({ default_branch: "main" }), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
       if (url.includes("/git/trees/")) return { ok: true, status: 200, json: async () => ({ tree: [{ path: "src/main.go", type: "blob", size: 80 }, { path: "node_modules/x.js", type: "blob", size: 12 }] }), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
       return { ok: true, status: 200, json: async () => ({}), text: async () => "package main\nfunc main() { aes.NewCipher(key) }", arrayBuffer: async () => new ArrayBuffer(0) };
@@ -81,7 +82,9 @@ describe("repository scanner MVP", () => {
     const result = await scanPublicGitHubRepository("https://github.com/example/crypto-service", fetcher);
     expect(result.scannedFileCount).toBe(1);
     expect(result.findings[0]?.algorithm).toBe("AES");
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(4);
+    expect(result.commitSha).toBe("a".repeat(40));
+    expect(requests.some(url => url.includes("a".repeat(40) + "/src/main.go"))).toBe(true);
     expect(requests.some(request => request.includes("git clone"))).toBe(false);
   });
 
@@ -89,6 +92,7 @@ describe("repository scanner MVP", () => {
     const requests: string[] = [];
     const fetcher = async (url: string) => {
       requests.push(url);
+      if (url.includes("/commits/")) return { ok: true, status: 200, json: async () => ({ sha: "a".repeat(40), commit: { tree: { sha: "b".repeat(40) } } }), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
       if (url.includes("/repos/example/crypto-service") && !url.includes("/git/trees/")) return { ok: true, status: 200, json: async () => ({ default_branch: "main" }), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
       if (url.includes("/git/trees/")) return { ok: true, status: 200, json: async () => ({ tree: [{ path: "requirements.txt", type: "blob", size: 30 }, { path: "src/app.py", type: "blob", size: 80 }] }), text: async () => "", arrayBuffer: async () => new ArrayBuffer(0) };
       return { ok: true, status: 200, json: async () => ({}), text: async () => url.endsWith("requirements.txt") ? "PyJWT>=2.8" : "import jwt", arrayBuffer: async () => new ArrayBuffer(0) };

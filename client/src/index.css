@@ -767,3 +767,13 @@ body:has(.ecdat-workspace) { background: var(--ws-base) !important; }
   .ecdat-metric, .ecdat-inventory-stat { border-bottom: 1px solid var(--ws-line); }
   .ecdat-filter-grid > label { grid-column: 1/-1; }
 }
+
+/* Visual walkthrough follows the actual controls, preserving scroll and keyboard access. */
+.ecdat-tour-layer { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.ecdat-tour-spotlight { position: fixed; border: 2px solid var(--ws-accent); border-radius: 8px; box-shadow: 0 0 0 9999px #0009; pointer-events: none; }
+.ecdat-tour-dim { position: fixed; inset: 0; background: #0008; pointer-events: none; }
+.ecdat-tour-card { position: fixed; pointer-events: auto; max-height: calc(100dvh - 24px); overflow: auto; background: var(--ws-panel); color: var(--ws-text); border: 1px solid var(--ws-accent); border-radius: 8px; padding: 12px; box-shadow: 0 8px 28px #0005; display: grid; gap: 8px; }
+.ecdat-tour-card:focus-visible { outline: 2px solid var(--ws-accent); outline-offset: 2px; }
+.ecdat-metric-strip { grid-template-columns: repeat(6,minmax(0,1fr)); }
+@container(max-width: 800px) { .ecdat-metric-strip { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container(max-width: 530px) { .ecdat-metric-strip { grid-template-columns: repeat(2,minmax(0,1fr)); } }

@@ -27,6 +27,8 @@ export type RepositorySourceFile = { path: string; content: string };
 export type RepositoryScanResult = {
   repository: PublicGitHubRepository;
   branch: string;
+  commitSha?: string;
+  excludedFileCount?: number;
   findings: SeedFinding[];
   scannedFileCount: number;
   skippedFileCount: number;
@@ -171,7 +173,7 @@ function repositoryFindingKey(path: string, ruleId: string) {
 }
 
 function createFinding(repository: PublicGitHubRepository, branch: string, file: RepositorySourceFile, rule: StaticRule, match: RegExpExecArray, assetType: "Source file" | "Dependency manifest" | "Configuration file"): SeedFinding {
-  const assessment = evaluateFindingRisk({ quantumVulnerable: rule.quantumVulnerable, sensitivity: "Not classified", fallbackDataLifetimeYears: rule.dataLifetimeYears ?? 5, fallbackMigrationMonths: rule.migrationMonths ?? 6, crqcHorizonYears: 9 });
+  const assessment = evaluateFindingRisk({ quantumVulnerable: rule.quantumVulnerable, classicalRisk: rule.classicalRisk, sensitivity: "Not classified", fallbackDataLifetimeYears: rule.dataLifetimeYears ?? 5, fallbackMigrationMonths: rule.migrationMonths ?? 6, crqcHorizonYears: 9 });
   const location = `${repository.owner}/${repository.repository}@${branch}:${file.path}:${lineNumber(file.content, match.index ?? 0)}`;
   return {
     findingKey: repositoryFindingKey(file.path, rule.id),
@@ -381,7 +383,7 @@ async function scanArchiveFallback(repository: PublicGitHubRepository, fetcher: 
       scannedFileCount: files.length,
       skippedFileCount: 0,
       contextSignals: analyzeRepositoryContext(files),
-      coverageIncomplete: files.length >= MAX_FILES,
+      coverageIncomplete: true, // archive fallback cannot establish exact commit or full coverage
     };
   }
   return undefined;
@@ -389,6 +391,9 @@ async function scanArchiveFallback(repository: PublicGitHubRepository, fetcher: 
 
 export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher: Fetcher = fetch): Promise<RepositoryScanResult> {
   const repository = parsePublicGitHubRepository(repositoryUrl);
+  const deadline = Date.now() + 25000;
+  const upstream = fetcher;
+  fetcher = (url, init) => { const remaining = deadline - Date.now(); if (remaining <= 0) throw new RepositoryScanError("Scan time budget exhausted. Try a smaller repository."); return upstream(url, { ...init, signal: AbortSignal.timeout(Math.min(remaining, 8000)) }); };
   let metadata: { default_branch?: string };
   try {
     metadata = await fetchJson<{ default_branch?: string }>(`https://api.github.com/repos/${repository.owner}/${repository.repository}`, fetcher);
@@ -401,7 +406,11 @@ export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher:
   }
   const branch = metadata.default_branch;
   if (!branch || !/^[A-Za-z0-9._/-]+$/.test(branch)) throw new RepositoryScanError("The public repository did not provide a valid default branch.");
-  const tree = await fetchJson<{ tree?: Array<{ path?: string; type?: string; size?: number }> }>(`https://api.github.com/repos/${repository.owner}/${repository.repository}/git/trees/${encodeURIComponent(branch)}?recursive=1`, fetcher);
+  const commit = await fetchJson<{ sha?: string; commit?: { tree?: { sha?: string } } }>(`https://api.github.com/repos/${repository.owner}/${repository.repository}/commits/${encodeURIComponent(branch)}`, fetcher);
+  const commitSha = commit.sha;
+  const treeSha = commit.commit?.tree?.sha;
+  if (!commitSha || !treeSha || !/^[a-f0-9]{40}$/i.test(commitSha) || !/^[a-f0-9]{40}$/i.test(treeSha)) throw new RepositoryScanError("The commit could not be resolved to an immutable source snapshot.");
+  const tree = await fetchJson<{ truncated?: boolean; tree?: Array<{ path?: string; type?: string; size?: number }> }>(`https://api.github.com/repos/${repository.owner}/${repository.repository}/git/trees/${treeSha}?recursive=1`, fetcher);
   const eligibleCandidates = (tree.tree ?? []).filter(item => item.type === "blob" && typeof item.path === "string" && isAllowedAnalysisPath(item.path, item.size ?? 0));
   const candidates = eligibleCandidates.sort((left, right) => Number(ANALYSIS_FILENAMES.has((right.path ?? "").split("/").at(-1)?.toLowerCase() ?? "")) - Number(ANALYSIS_FILENAMES.has((left.path ?? "").split("/").at(-1)?.toLowerCase() ?? ""))).slice(0, MAX_FILES);
   const files: RepositorySourceFile[] = [];
@@ -409,20 +418,24 @@ export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher:
   for (const candidate of candidates) {
     const path = candidate.path!;
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-    const content = await fetchSourceText(`https://raw.githubusercontent.com/${repository.owner}/${repository.repository}/${encodeURIComponent(branch)}/${encodedPath}`, fetcher);
+    let content: string | undefined;
+    try { content = await fetchSourceText(`https://raw.githubusercontent.com/${repository.owner}/${repository.repository}/${commitSha}/${encodedPath}`, fetcher); } catch { continue; }
     if (!content || content.length > byteBudget) continue;
     byteBudget -= content.length;
     files.push({ path, content });
   }
-  const findings = analyzeRepositoryFiles(repository, branch, files);
+  const findings = analyzeRepositoryFiles(repository, commitSha, files);
   const skippedFileCount = Math.max(0, eligibleCandidates.length - files.length);
+  if (eligibleCandidates.length && !files.length) throw new RepositoryScanError("No supported source files could be retrieved within this scan budget.");
   return {
     repository,
     branch,
+    commitSha,
+    excludedFileCount: (tree.tree ?? []).filter(item => item.type === "blob").length - eligibleCandidates.length,
     findings,
     scannedFileCount: files.length,
     skippedFileCount,
     contextSignals: analyzeRepositoryContext(files),
-    coverageIncomplete: skippedFileCount > 0,
+    coverageIncomplete: skippedFileCount > 0 || Boolean(tree.truncated),
   };
 }

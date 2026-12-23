@@ -1,4 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { decodeMigrationPlan, migrationPlanPrefix, moscaAssumptionKeys, type MigrationPlanStatus } from "../shared/migrationPlan";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray, like } from "drizzle-orm";
 import {
   ecdatAssumptions,
   ecdatFindings,
@@ -145,6 +147,14 @@ export async function createRepositoryStaticScan(
       { scanKey, assumptionKey: "crqc-horizon", label: "Planning horizon to CRQC", value: "9", unit: "years", source: "Default planning assumption", confidence: 52, userConfirmed: false },
       { scanKey, assumptionKey: "repository-outcome", label: "Repository outcome", value: outcome.kind, unit: "classification", source: "Bounded static-analysis evidence", confidence: 100, userConfirmed: false },
       { scanKey, assumptionKey: "repository-coverage", label: "Discovery coverage", value: analysis.coverageIncomplete ? "incomplete" : "bounded", unit: "status", source: coverageLabel(Boolean(analysis.coverageIncomplete)), confidence: analysis.coverageIncomplete ? 70 : 100, userConfirmed: false },
+      ...[
+        ["repository-branch", "Inspected branch", analysis.branch.slice(0, 64), "branch"],
+        ["repository-commit", "Inspected commit", analysis.commitSha ?? "Not resolved (archive fallback)", "commit"],
+        ["repository-scanned-files", "Scanned files", String(analysis.scannedFileCount), "files"],
+        ["repository-skipped-files", "Skipped eligible files", analysis.commitSha ? String(analysis.skippedFileCount) : "Unknown", "files"],
+        ["repository-excluded-files", "Excluded files", analysis.excludedFileCount === undefined ? "Unknown" : String(analysis.excludedFileCount), "files"],
+      ].map(([assumptionKey, label, value, unit]) => ({ scanKey, assumptionKey, label, value, unit, source: "Repository scanner coverage metadata", confidence: 100, userConfirmed: false })),
+
       ...contextSignals.map(signal => ({ scanKey, assumptionKey: `context-signal-${signal.id}`, label: signal.label, value: "observed", unit: "signal", source: "Bounded static-analysis context indicator", confidence: 70, userConfirmed: false })),
     ]);
   });
@@ -164,7 +174,7 @@ export async function getScanDetail(userId: number, scanKey: string) {
     .where(and(eq(ecdatScans.userId, userId), eq(ecdatScans.scanKey, scanKey)))
     .limit(1);
   const scan = scans[0];
-  if (!scan) throw new Error("ECDAT scan not found.");
+  if (!scan) throw new TRPCError({ code: "NOT_FOUND", message: "Assessment not found." });
 
   const [findings, assumptions, recommendations, relationships, waves] = await Promise.all([
     db.select().from(ecdatFindings).where(eq(ecdatFindings.scanKey, scanKey)),
@@ -185,6 +195,7 @@ export async function getScanDetail(userId: number, scanKey: string) {
   const evaluatedFindings = findings.map(finding => {
     const assessment = evaluateFindingRisk({
       quantumVulnerable: finding.quantumVulnerable,
+      classicalRisk: finding.classicalRisk,
       sensitivity: finding.sensitivity,
       fallbackDataLifetimeYears: finding.dataLifetimeYears,
       fallbackMigrationMonths: finding.migrationMonths,
@@ -192,13 +203,13 @@ export async function getScanDetail(userId: number, scanKey: string) {
       dataLifetimeOverrideYears: userConfigured ? Number(lifetimeAssumption?.value) : undefined,
       migrationOverrideMonths: userConfigured ? Number(migrationAssumption?.value) : undefined,
     });
-    return { ...finding, riskLevel: assessment.level, hndlExposure: assessment.hndlExposure, assessment };
+    return { ...finding, riskLevel: assessment.level, hndlExposure: assessment.hndlExposure, dataLifetimeYears: assessment.dataLifetimeYears, migrationMonths: assessment.migrationMonths, assessment };
   });
   const blastRadius = buildBlastRadius(relationships);
   const derivedWaves = deriveRemediationWaves(evaluatedFindings, relationships);
   const evaluatedMetrics = summarizeEvaluatedFindings(evaluatedFindings);
 
-  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions, recommendations, relationships, waves, blastRadius, derivedWaves, userConfigured };
+  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan: decodeMigrationPlan(assumptions), recommendations, relationships, waves, blastRadius, derivedWaves, userConfigured };
 }
 
 export async function saveMoscaAssumptions(
@@ -206,14 +217,44 @@ export async function saveMoscaAssumptions(
   input: { scanKey: string; dataLifetimeYears: number; migrationMonths: number; crqcHorizonYears: number }
 ) {
   const db = await requiredDb();
-  await getScanDetail(userId, input.scanKey);
-  await db.delete(ecdatAssumptions).where(eq(ecdatAssumptions.scanKey, input.scanKey));
-  await db.insert(ecdatAssumptions).values([
+  const detail = await getScanDetail(userId, input.scanKey);
+  await db.transaction(async tx => {
+    const [owned] = await tx.select().from(ecdatScans).where(and(eq(ecdatScans.scanKey, input.scanKey), eq(ecdatScans.userId, userId))).for("update");
+    if (!owned) throw new TRPCError({ code: "NOT_FOUND", message: "Assessment not found." });
+    await tx.delete(ecdatAssumptions).where(and(eq(ecdatAssumptions.scanKey, input.scanKey), inArray(ecdatAssumptions.assumptionKey, [...moscaAssumptionKeys])));
+    await tx.insert(ecdatAssumptions).values([
     { scanKey: input.scanKey, assumptionKey: "data-lifetime", label: "Representative data lifetime", value: String(input.dataLifetimeYears), unit: "years", source: "User-configured planning input", confidence: 100, userConfirmed: true },
     { scanKey: input.scanKey, assumptionKey: "migration-time", label: "Representative migration time", value: String(input.migrationMonths), unit: "months", source: "User-configured planning input", confidence: 100, userConfirmed: true },
     { scanKey: input.scanKey, assumptionKey: "crqc-horizon", label: "Planning horizon to CRQC", value: String(input.crqcHorizonYears), unit: "years", source: "User-configured planning input", confidence: 100, userConfirmed: true },
-  ]);
+    ]);
+    const metrics = summarizeEvaluatedFindings(detail.findings.map(finding => {
+      const risk = evaluateFindingRisk({ quantumVulnerable: finding.quantumVulnerable, classicalRisk: finding.classicalRisk, sensitivity: finding.sensitivity, fallbackDataLifetimeYears: finding.dataLifetimeYears, fallbackMigrationMonths: finding.migrationMonths, dataLifetimeOverrideYears: input.dataLifetimeYears, migrationOverrideMonths: input.migrationMonths, crqcHorizonYears: input.crqcHorizonYears });
+      return { quantumVulnerable: finding.quantumVulnerable, riskLevel: risk.level, hndlExposure: risk.hndlExposure };
+    }));
+    await tx.update(ecdatScans).set(metrics).where(and(eq(ecdatScans.scanKey, input.scanKey), eq(ecdatScans.userId, userId)));
+  });
   return getScanDetail(userId, input.scanKey);
+}
+
+/** All status changes are scoped to an owned assessment and a real finding. */
+export async function updateMigrationPlan(userId: number, input: { scanKey: string; findingKey?: string; status?: MigrationPlanStatus | "Remove"; clear?: boolean }) {
+  const db = await requiredDb();
+  await db.transaction(async tx => {
+    const [scan] = await tx.select().from(ecdatScans).where(and(eq(ecdatScans.scanKey, input.scanKey), eq(ecdatScans.userId, userId))).for("update");
+    if (!scan) throw new TRPCError({ code: "NOT_FOUND", message: "Assessment not found." });
+    if (input.clear) {
+      // Escape LIKE wildcards by using a literal prefix without underscores.
+      await tx.delete(ecdatAssumptions).where(and(eq(ecdatAssumptions.scanKey, input.scanKey), like(ecdatAssumptions.assumptionKey, migrationPlanPrefix + "%")));
+      return;
+    }
+    if (!input.findingKey || !input.status) throw new TRPCError({ code: "BAD_REQUEST", message: "A finding and status are required." });
+    const [finding] = await tx.select().from(ecdatFindings).where(and(eq(ecdatFindings.scanKey, input.scanKey), eq(ecdatFindings.findingKey, input.findingKey))).limit(1);
+    if (!finding) throw new TRPCError({ code: "NOT_FOUND", message: "Finding does not belong to this assessment." });
+    const key = migrationPlanPrefix + input.findingKey;
+    await tx.delete(ecdatAssumptions).where(and(eq(ecdatAssumptions.scanKey, input.scanKey), eq(ecdatAssumptions.assumptionKey, key)));
+    if (input.status !== "Remove") await tx.insert(ecdatAssumptions).values({ scanKey: input.scanKey, assumptionKey: key, label: "User-recorded migration status", value: input.status, unit: "status", source: "User-recorded planning status; not technical verification", confidence: 100, userConfirmed: true });
+  });
+  return (await getScanDetail(userId, input.scanKey)).migrationPlan;
 }
 
 export async function getExportPayload(userId: number, scanKey: string) {

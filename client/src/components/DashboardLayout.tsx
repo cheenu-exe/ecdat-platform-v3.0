@@ -1,7 +1,8 @@
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { AnchoredPageTour } from "./AnchoredPageTour";
+import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
 import { WorkspaceResizeHandle } from "@/components/WorkspaceResizeHandle";
-import { CopilotPanel } from "@/components/CopilotPanel";
+const CopilotPanel = lazy(() => import("@/components/CopilotPanel").then(module => ({ default: module.CopilotPanel })));
 import { EcdatMark, EcdatWordmark } from "@/components/EcdatLogo";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -63,7 +64,7 @@ const pageTours: Record<string, Array<{ title: string; description: string }>> =
   "/remediation-lab": [
     { title: "Remediation lab", description: "Review the selected finding and its suggested corrective direction in a scoped demonstration workspace." },
     { title: "Validate the proposed change", description: "Check compatibility, tests, key handling, and protocol requirements before applying any real change to your codebase." },
-    { title: "Return to the queue", description: "Use the remediation queue to continue reviewing other prioritized findings." },
+    { title: "Rescan and compare", description: "Start a new read-only repository assessment and compare the resulting evidence. A missing match is not proof of resolution." },
   ],
 };
 
@@ -72,43 +73,22 @@ function WorkspaceNavigationButton(props: React.ComponentProps<typeof SidebarMen
   return <SidebarMenuButton {...props} onClick={event => { props.onClick?.(event); if (isMobile) setOpenMobile(false); }} />;
 }
 
-function WorkspacePageTour({ userKey, routeKey }: { userKey: string; routeKey: string }) {
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(0);
-  const steps = pageTours[routeKey] ?? pageTours["/"];
-  const storageKey = `ecdat-page-tour:v1:${userKey}:${routeKey}`;
+const tourTargets: Record<string, string[]> = {
+  "/": ["home-metrics", "home-new-scan", "home-history"],
+  "/inventory": ["inventory-metrics", "inventory-filter", "inventory-table"],
+  "/graph": ["graph-canvas", "graph-controls", "graph-canvas"],
+  "/migration": ["migration-posture", "migration-candidates", "migration-status"],
+  "/pqc-dashboard": ["pqc-posture", "pqc-candidates", "pqc-export"],
+  "/reports": ["report-packages", "report-evidence", "report-preview"],
+  "/history": ["history-list", "history-open", "history-filter"],
+  "/remediation-queue": ["queue-findings", "queue-filter", "queue-findings"],
+  "/remediation-lab": ["lab-evidence", "lab-review", "lab-rescan"],
+};
 
-  useEffect(() => { setOpen(false); setStep(0); }, [storageKey]);
-
-  const finish = () => {
-    try { window.localStorage.setItem(storageKey, "done"); } catch { /* Keep the tour usable when storage is blocked. */ }
-    setOpen(false);
-    setStep(0);
-  };
-  const replay = () => { setStep(0); setOpen(true); };
-
-  return <>
-    <Button type="button" variant="outline" size="icon" onClick={replay} aria-label="Replay this page tour" title="Page tour" className="ecdat-toolbar-button">
-      <Compass className="h-5 w-5" />
-    </Button>
-    <Dialog open={open} onOpenChange={next => { if (!next) finish(); }}>
-      <DialogContent className="sih-demo-dialog max-w-lg border-white/10 bg-[#171719] text-slate-100">
-        <DialogHeader>
-          <div className="mb-2 flex items-center justify-between gap-3"><Badge variant="outline" className="border-[#fdc448]/30 text-[#fdc448]">Page tour</Badge><span className="text-sm text-slate-400">Step {step + 1} of {steps.length}</span></div>
-          <DialogTitle className="font-display text-2xl text-white">{steps[step]?.title}</DialogTitle>
-          <DialogDescription className="text-base leading-7 text-slate-300">{steps[step]?.description}</DialogDescription>
-        </DialogHeader>
-        <div className="flex gap-1.5" aria-label={`Tour progress: step ${step + 1} of ${steps.length}`}>{steps.map((item, index) => <span key={item.title} className={`h-1.5 flex-1 rounded-full ${index <= step ? "bg-[#fdc448]" : "bg-white/10"}`} />)}</div>
-        <div className="flex items-center justify-between gap-3">
-          <Button type="button" variant="ghost" onClick={finish} className="text-sm text-slate-400 hover:text-white">Skip tour</Button>
-          <div className="flex items-center gap-2">
-            {step > 0 ? <Button type="button" variant="outline" onClick={() => setStep(value => value - 1)} className="border-white/15 bg-transparent text-white">Back</Button> : null}
-            <Button type="button" onClick={() => step === steps.length - 1 ? finish() : setStep(value => value + 1)} className="bg-[#fc4c1f] text-white hover:bg-[#e7441d]">{step === steps.length - 1 ? "Finish" : "Next"} <ChevronRight className="ml-1 h-4 w-4" /></Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  </>;
+function WorkspacePageTour({ routeKey }: { userKey: string; routeKey: string }) {
+  const key = pageTours[routeKey] ? routeKey : "/";
+  const steps = useMemo(() => pageTours[key].map((step, index) => ({ ...step, selector: `[data-tour="${tourTargets[key][index]}"]` })), [key]);
+  return <AnchoredPageTour steps={steps} routeKey={routeKey} />;
 }
 
 const menuItems = [
@@ -185,7 +165,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </Sidebar>
     <SidebarInset className="ecdat-workspace-inset min-w-0">
       <header className="ecdat-topbar">
-        <div className="ecdat-topbar-context"><SidebarTrigger className="ecdat-toolbar-button" /><span className="ecdat-mobile-brand"><EcdatMark decorative className="h-8 w-8" /></span><div className="ecdat-active-context"><span className="ecdat-context-label">Active assessment</span><button title={workspace.displayName} className="ecdat-context-name" onClick={() => navigate("/history")}><span className="truncate">{workspace.displayName}</span><ChevronRight className="h-3 w-3 shrink-0" /></button></div><span className="ecdat-context-status">{workspace.isLoading ? "Loading" : workspace.usingSavedScan ? "Saved" : "Preview"}</span></div>
+        <div className="ecdat-topbar-context"><SidebarTrigger className="ecdat-toolbar-button" /><span className="ecdat-mobile-brand"><EcdatMark decorative className="h-8 w-8" /></span><div className="ecdat-active-context"><span className="ecdat-context-label">Active assessment</span><button title={workspace.displayName} className="ecdat-context-name" onClick={() => navigate("/history")}><span className="truncate">{workspace.displayName}</span><ChevronRight className="h-3 w-3 shrink-0" /></button></div><span className="ecdat-context-status">{workspace.isLoading ? "Loading" : workspace.usingSavedScan ? (workspace.isDemo ? "Demo" : "Saved") : "No scan"}</span></div>
         <div className="ecdat-topbar-actions">
           <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button" title="Search (Ctrl + K)" aria-label="Search workspace" onClick={() => setSearchOpen(true)}><Search /></Button>
           <Button variant="ghost" size="icon-sm" className="ecdat-toolbar-button" title={compact ? "Switch to comfortable density" : "Switch to compact density"} aria-label="Toggle compact display" aria-pressed={compact} onClick={() => setCompact(value => !value)}><Rows3 /></Button>
@@ -197,7 +177,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </header>
       <div className="ecdat-main-row">
         <div className="sih-demo-main ecdat-main">{children}</div>
-        {analystOpen && <aside className="ecdat-analyst-panel" aria-label="AI analyst panel"><div className="ecdat-panel-heading"><strong>AI Crypto Analyst</strong><Button variant="ghost" size="icon-sm" aria-label="Close AI analyst" onClick={() => setAnalystOpen(false)}><X /></Button></div>{workspace.scanKey && workspace.usingSavedScan ? <CopilotPanel key={workspace.scanKey} scanKey={workspace.scanKey} onFocusFinding={key => navigate(`/inventory?finding=${encodeURIComponent(key)}`)} /> : <div className="p-4 space-y-2 text-sm text-muted-foreground"><p>Open a saved scan to ask questions about its evidence.</p><Button variant="outline" onClick={() => navigate("/history")}>Scan history</Button></div>}</aside>}
+        {analystOpen && <aside className="ecdat-analyst-panel" aria-label="AI analyst panel"><div className="ecdat-panel-heading"><strong>AI Crypto Analyst</strong><Button variant="ghost" size="icon-sm" aria-label="Close AI analyst" onClick={() => setAnalystOpen(false)}><X /></Button></div>{workspace.scanKey && workspace.usingSavedScan ? <Suspense fallback={<p className="p-4 ecdat-label">Loading AI Analyst…</p>}><CopilotPanel key={workspace.scanKey} scanKey={workspace.scanKey} onFocusFinding={key => navigate(`/inventory?finding=${encodeURIComponent(key)}`)} /></Suspense> : <div className="p-4 space-y-2 text-sm text-muted-foreground"><p>Open a saved scan to ask questions about its evidence.</p><Button variant="outline" onClick={() => navigate("/history")}>Scan history</Button></div>}</aside>}
       </div>
     </SidebarInset>
     <CommandDialog open={searchOpen} onOpenChange={setSearchOpen} title="Search ECDAT workspace" description="Search routes, observed scan evidence, and generated guidance." className="sih-demo-dialog sih-demo-command-dialog max-w-2xl text-slate-100"><CommandInput placeholder="Search routes, evidence, or PQC guidance…" /><CommandList><CommandEmpty className="text-slate-500">No workspace result found.</CommandEmpty>{(["Navigate", "Observed evidence", "Generated guidance"] as const).map(group => { const items = searchItems.filter(item => item.group === group); return items.length ? <CommandGroup key={group} heading={group}>{items.map(item => <CommandItem key={`${item.group}-${item.path}-${item.label}`} value={item.value} onSelect={() => navigate(item.path)} className="items-start py-3.5 text-slate-300 data-[selected=true]:bg-[#fc4c1f]/15 data-[selected=true]:text-white"><Search className="mt-0.5 h-3.5 w-3.5 text-[#fdc448]" /><span className="min-w-0"><span className="block truncate text-xs font-medium">{item.label}</span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{item.detail}</span></span>{item.group === "Navigate" ? <CommandShortcut className="shrink-0 self-center">GO</CommandShortcut> : null}</CommandItem>)}</CommandGroup> : null; })}</CommandList></CommandDialog>

@@ -4,11 +4,11 @@ import { TRPCError } from "@trpc/server";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createRepositoryStaticScan, createScenarioRun, getExportPayload, getScanDetail, listUserScans, saveMoscaAssumptions } from "./ecdat";
-import { buildCopilotOutputSchema, buildCryptoAnalystPrompt, parseCopilotReply } from "./ecdatCopilot";
+import { createRepositoryStaticScan, createScenarioRun, getExportPayload, getScanDetail, listUserScans, saveMoscaAssumptions, updateMigrationPlan } from "./ecdat";
+import { buildCryptoAnalystPrompt, parseCopilotReply } from "./ecdatCopilot";
 import { buildSeededPreviewExport } from "./ecdatPreviewExport";
 import { getSeededScenario, scenarioCatalog, scenarioIds } from "./ecdatSeed";
-import { invokeLLM } from "./_core/llm";
+import { invokeGeminiAnalyst } from "./_core/gemini";
 import { RepositoryScanError } from "./scanners/repositoryScanner";
 
 export const appRouter = router({
@@ -78,6 +78,9 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) => saveMoscaAssumptions(ctx.user.id, input)),
+    updateMigrationPlan: protectedProcedure
+      .input(z.discriminatedUnion("clear", [z.object({ scanKey: z.string().min(1).max(32), clear: z.literal(true) }), z.object({ scanKey: z.string().min(1).max(32), clear: z.literal(false), findingKey: z.string().min(1).max(48), status: z.enum(["Planned", "In Progress", "Complete", "Dismissed", "Remove"]) })]))
+      .mutation(({ ctx, input }) => updateMigrationPlan(ctx.user.id, input)),
     export: protectedProcedure
       .input(z.object({ scanKey: z.string().min(1) }))
       .query(({ ctx, input }) => getExportPayload(ctx.user.id, input.scanKey)),
@@ -89,16 +92,8 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const detail = await getScanDetail(ctx.user.id, input.scanKey);
         const findingKeys = detail.findings.map(finding => finding.findingKey);
-        const response = await invokeLLM({
-          model: "gpt-5-mini",
-          outputSchema: buildCopilotOutputSchema(findingKeys),
-          messages: [
-            { role: "system", content: buildCryptoAnalystPrompt(detail) },
-            ...input.messages.map(message => ({ role: message.role, content: message.content })),
-          ],
-        });
-        const raw = response.choices[0]?.message.content;
-        return parseCopilotReply(typeof raw === "string" ? raw : "", findingKeys);
+        const raw = await invokeGeminiAnalyst(buildCryptoAnalystPrompt(detail), input.messages);
+        return parseCopilotReply(raw, findingKeys);
       }),
   }),
 });

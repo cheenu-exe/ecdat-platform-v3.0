@@ -149,3 +149,11 @@ Found a bug, have an idea, or want to improve cryptographic discovery and migrat
 ## License
 
 ECDAT is released under the [MIT License](LICENSE).
+
+### Assessment integrity and migration planning
+- A new account starts with no active assessment. A demonstration must be explicitly started and is labeled separately from a repository scan.
+- Migration statuses are saved in the existing Supabase schema as namespaced, scan-owned metadata. Previously unscoped browser-only statuses are intentionally not imported because ownership cannot be established.
+- Repository scans pin an immutable commit when the GitHub API is available. Archive fallback is explicitly incomplete. Limits still apply.
+- Post-quantum readiness is a heuristic planning indicator, not an assurance or compliance score.
+- Remediation review does not modify source. It can save a separate repository rescan and show whether the same static pattern was detected. It does not certify resolution.
+- Configure the optional AI Analyst using the Vercel server-side `GEMINI_API_KEY` and optional `GEMINI_MODEL` variables. Missing configuration or provider failures are reported explicitly.
