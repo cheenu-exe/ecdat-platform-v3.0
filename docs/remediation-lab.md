@@ -1,0 +1,8 @@
+# Remediation Lab: deployment and verification
+1. Apply `drizzle/postgres/0001_remediation_lab.sql` in Supabase SQL Editor.
+2. Verify the existing `DATABASE_URL`, `GEMINI_API_KEY` and `ADMIN_EMAIL` (the verified Google sign-in email) are configured on the server.
+3. Verify the Vercel project has access to Vercel Sandbox and OIDC is enabled. Review Sandbox quotas in the dashboard; execution is not guaranteed free.
+4. Set `ECDAT_LAB_ENABLED=true` in Vercel Production and redeploy. Never expose provider tokens in VITE variables.
+5. Sign in as the administrator, scan an authorized public GitHub repository, select a quantum-vulnerable source finding and follow the seven stages.
+
+Each execution uses a fresh disposable Sandbox pinned to the original commit. Patch approval is recorded; the same change is replayed for build and rescan. No pushes, deployments, app secrets or workspace credentials are injected. Only public npm registry dependency installation with lifecycle scripts disabled is allowed; network is denied for builds and tests. Three new jobs per administrator per day, one concurrent action, fourteen attempts per job; each sandbox is capped at three minutes. Supported build validation is currently a root npm project with a lockfile, explicit build and test scripts, and no custom npm registry. Other projects may be inspected and patched but validation is unverified. A bounded static scan plus successful exit codes is never cryptographic certification, and project-provided tests may be incomplete. The app reports incomplete coverage rather than claiming a successful security reduction.

@@ -1,3 +1,4 @@
+import { labRouter } from "./lab/router";
 import { COOKIE_NAME } from "@shared/const";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -14,6 +15,7 @@ import { RepositoryScanError } from "./scanners/repositoryScanner";
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
+  lab: labRouter,
   auth: router({
     me: publicProcedure.query(({ ctx }) => {
       if (ctx.authIssue) {

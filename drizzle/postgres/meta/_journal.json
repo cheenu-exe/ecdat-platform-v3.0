@@ -8,6 +8,13 @@
       "when": 1798005490381,
       "tag": "0000_initial_supabase",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798022369164,
+      "tag": "0001_remediation_lab",
+      "breakpoints": true
     }
   ]
 }

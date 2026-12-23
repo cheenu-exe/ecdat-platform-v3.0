@@ -68,5 +68,10 @@
       "source": "/404",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/trpc.mjs": {
+      "maxDuration": 180
+    }
+  }
 }

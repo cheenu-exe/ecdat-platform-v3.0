@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   serial,
   pgEnum,
   pgTable,
@@ -169,3 +170,17 @@ export type EcdatScan = typeof ecdatScans.$inferSelect;
 export type InsertEcdatScan = typeof ecdatScans.$inferInsert;
 export type EcdatFinding = typeof ecdatFindings.$inferSelect;
 export type InsertEcdatFinding = typeof ecdatFindings.$inferInsert;
+
+
+export const ecdatLabJobs = pgTable("ecdatLabJobs", {
+  id: varchar("id", { length: 32 }).primaryKey(),
+  userId: integer("userId").notNull(),
+  scanKey: varchar("scanKey", { length: 32 }).notNull(),
+  findingKey: varchar("findingKey", { length: 48 }).notNull(),
+  sandboxName: varchar("sandboxName", { length: 80 }),
+  state: jsonb("state").$type<import("../shared/remediationEngine").LabRecord>().notNull(),
+  busy: boolean("busy").notNull().default(false),
+  lease: varchar("lease", { length: 32 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+}, table => [index("ecdatLabJobs_owner_idx").on(table.userId, table.scanKey, table.findingKey)]).enableRLS();

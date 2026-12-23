@@ -152,7 +152,7 @@ function extensionFor(path: string) {
   return dot === -1 ? "" : path.slice(dot).toLowerCase();
 }
 
-function isAllowedAnalysisPath(path: string, size: number) {
+export function isAllowedAnalysisPath(path: string, size: number) {
   const segments = path.split("/");
   if (segments.some(segment => EXCLUDED_PATH_SEGMENTS.has(segment)) || path.endsWith(".min.js") || size > MAX_FILE_BYTES) return false;
   return SOURCE_EXTENSIONS.has(extensionFor(path)) || ANALYSIS_FILENAMES.has(path.split("/").at(-1)?.toLowerCase() ?? "");

@@ -59,14 +59,16 @@ const pageTours: Record<string, Array<{ title: string; description: string }>> =
   "/remediation-queue": [
     { title: "Remediation queue", description: "The queue ranks findings that may need attention using the selected scan's risk context." },
     { title: "Filter by severity", description: "Use severity filters to focus the queue on critical, high, medium, or low-priority findings." },
-    { title: "Open a scoped lab", description: "A lab provides a guided review workspace for a saved finding. It does not patch your repository or deploy code." },
+    { title: "Open a scoped lab", description: "A lab isolates the selected finding and never changes your upstream repository." },
   ],
   "/remediation-lab": [
-    { title: "Remediation lab", description: "Review the selected finding and retained evidence." },
-    { title: "Migration plan", description: "Read the generated recommendation and its compatibility caveats." },
-    { title: "Review", description: "Confirm that source changes and integration tests must be handled independently." },
-    { title: "Validate the algorithm", description: "Run an actual isolated browser algorithm check for a supported recommendation. This is not an integration test." },
-    { title: "Rescan and compare", description: "Start a new read-only repository assessment and compare the resulting evidence. A missing match is not proof of resolution." },
+    { title: "Select finding", description: "Review the actual saved source evidence and authorize an isolated job." },
+    { title: "Clone and analyze", description: "Pin the original Git commit and reproduce the selected finding." },
+    { title: "Recommend", description: "Review Gemini’s proposed source replacement and limitations." },
+    { title: "Apply patch", description: "Explicitly approve the replacement and inspect the resulting Git diff." },
+    { title: "Build and test", description: "Inspect actual command exit codes and logs, or an unsupported status." },
+    { title: "Rescan", description: "Scan the patched source with the same detection engine and scope." },
+    { title: "Compare and verify", description: "Review removed, remaining and new findings alongside validation outcomes." },
   ],
 };
 
@@ -84,7 +86,7 @@ const tourTargets: Record<string, string[]> = {
   "/reports": ["report-packages", "report-evidence", "report-preview"],
   "/history": ["history-list", "history-open", "history-filter"],
   "/remediation-queue": ["queue-findings", "queue-filter", "queue-findings"],
-  "/remediation-lab": ["lab-evidence", "lab-plan", "lab-review", "lab-validation", "lab-rescan"],
+  "/remediation-lab": ["lab-select", "lab-clone", "lab-recommend", "lab-patch", "lab-build", "lab-rescan", "lab-verify"],
 };
 
 function WorkspacePageTour({ routeKey }: { userKey: string; routeKey: string }) {
