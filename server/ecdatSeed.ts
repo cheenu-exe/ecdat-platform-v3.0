@@ -113,7 +113,23 @@ export function recommendationsFor(findings: SeedFinding[]): SeedRecommendation[
         : finding.environment.toLowerCase().includes("container")
           ? " Validate the updated runtime through a signed base-image rollout."
           : " Validate managed-service and client interoperability in a staged rollout.";
-      if (role.includes("key exchange") || role.includes("kem")) {
+      const keyEstablishment = /key (?:exchange|establishment|agreement|encapsulation)|\bkem\b/.test(role);
+      const signature = role.includes("signature");
+      const encryption = role.includes("encryption") || role.includes("storage");
+      if (signature && (keyEstablishment || encryption)) {
+        return {
+          findingKey: finding.findingKey,
+          recommendationType: "Public-key role review",
+          title: `Determine the public-key usage in ${finding.assetName}`,
+          candidate: "ML-KEM-768 for key establishment; ML-DSA-65 for signatures (confirm actual use)",
+          migrationNotes: `${contextNotes} The retained evidence does not distinguish the public-key purpose. Confirm whether the operation establishes keys, encrypts, signs, or verifies before choosing a protocol-specific migration.`,
+          compatibility: "Key establishment and signing are different operations. Validate the actual runtime call and protocol before selecting a replacement.",
+          indicativeEffort: "Requires role identification",
+          indicativeLatency: "Not estimated until role is confirmed",
+          priority: index + 8,
+        };
+      }
+      if (keyEstablishment) {
         const candidate = sensitiveTransport
           ? "X25519 + ML-KEM-1024"
           : constrainedRuntime
@@ -133,7 +149,7 @@ export function recommendationsFor(findings: SeedFinding[]): SeedRecommendation[
           priority: highAssurance ? index + 1 : index + 8,
         };
       }
-      if (role.includes("signature")) {
+      if (signature) {
         const certificateFlow = finding.assetType.toLowerCase().includes("certificate") || finding.usageContext.toLowerCase().includes("certificate");
         return {
           findingKey: finding.findingKey,
@@ -153,7 +169,33 @@ export function recommendationsFor(findings: SeedFinding[]): SeedRecommendation[
           priority: highAssurance ? index + 1 : index + 7,
         };
       }
-      if (role.includes("encryption") || role.includes("storage")) {
+      if (role.includes("transport")) {
+        return {
+          findingKey: finding.findingKey,
+          recommendationType: "Transport configuration review",
+          title: `Review transport security in ${finding.assetName}`,
+          candidate: "TLS 1.3 and approved AEAD cipher suites; assess supported hybrid key establishment separately",
+          migrationNotes: `${contextNotes} Inspect the protocol version, negotiated suites, certificate and peer compatibility before changing configuration.`,
+          compatibility: "A digest replacement does not fix transport configuration. Validate negotiation in an approved integration environment.",
+          indicativeEffort: "Requires configuration review",
+          indicativeLatency: "Not estimated without runtime evidence",
+          priority: index + 8,
+        };
+      }
+      if (role.includes("password hashing")) {
+        return {
+          findingKey: finding.findingKey,
+          recommendationType: "Password hashing review",
+          title: `Review password hashing in ${finding.assetName}`,
+          candidate: "Argon2id or another approved password hashing scheme",
+          migrationNotes: `${contextNotes} Confirm existing parameters, migration and rehash strategy. A fast general-purpose digest is not a password hashing replacement.`,
+          compatibility: "Check authentication integration, supported parameters and account migration.",
+          indicativeEffort: "Requires application review",
+          indicativeLatency: "Measure on approved deployment hardware",
+          priority: index + 8,
+        };
+      }
+      if (encryption) {
         return {
           findingKey: finding.findingKey,
           recommendationType: "Symmetric protection and key wrapping",
@@ -166,6 +208,19 @@ export function recommendationsFor(findings: SeedFinding[]): SeedRecommendation[
           indicativeEffort: highAssurance ? "Indicative: 3–6 engineer-weeks" : "Indicative: 1–3 engineer-weeks",
           indicativeLatency: finding.dataState === "At rest" ? "Indicative: negligible for bulk-data encryption; rotation workload varies" : "Indicative: validate workload-specific impact",
           priority: highAssurance ? index + 2 : index + 9,
+        };
+      }
+      if (!/hash|digest|integrity/.test(role)) {
+        return {
+          findingKey: finding.findingKey,
+          recommendationType: "Manual cryptographic review",
+          title: `Identify cryptographic purpose in ${finding.assetName}`,
+          candidate: "Confirm primitive and usage before selecting a replacement",
+          migrationNotes: `${contextNotes} The observed role does not identify a compatible replacement. Inspect the actual implementation and protocol.`,
+          compatibility: "Manual verification required.",
+          indicativeEffort: "Not estimated",
+          indicativeLatency: "Not estimated",
+          priority: index + 10,
         };
       }
       return {
@@ -182,6 +237,17 @@ export function recommendationsFor(findings: SeedFinding[]): SeedRecommendation[
         priority: highAssurance ? index + 2 : index + 10,
       };
     });
+}
+
+/** Recommendations are derived guidance. Repair stale rule output without changing retained evidence or workflow status. */
+export function refreshSavedRecommendations<T extends SeedRecommendation>(findings: SeedFinding[], stored: T[]): T[] {
+  const corrected = new Map(recommendationsFor(findings).map(item => [item.findingKey, item]));
+  return stored.map(row => {
+    const current = corrected.get(row.findingKey);
+    return current && (current.recommendationType !== row.recommendationType || current.candidate !== row.candidate)
+      ? { ...row, ...current, priority: row.priority }
+      : row;
+  });
 }
 
 export function relationshipsFor(displayName: string, scenarioId: string, findings: SeedFinding[]): SeedRelationship[] {

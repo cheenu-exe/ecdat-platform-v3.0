@@ -13,7 +13,7 @@ import { getDb } from "./db";
 import { buildCycloneDxOrientedCbom, buildExecutiveHtml } from "./ecdatExport";
 import { buildBlastRadius, deriveRemediationWaves } from "./ecdatGraph";
 import { evaluateFindingRisk, summarizeEvaluatedFindings } from "./ecdatRisk";
-import { getSeededScenario, recommendationsFor, relationshipsFor, type ScenarioId, type SeedFinding, type SeedScenario, type SeedWave } from "./ecdatSeed";
+import { getSeededScenario, recommendationsFor, refreshSavedRecommendations, relationshipsFor, type ScenarioId, type SeedFinding, type SeedScenario, type SeedWave } from "./ecdatSeed";
 import { nanoid } from "nanoid";
 import { scanPublicGitHubRepository, type RepositoryScanResult } from "./scanners/repositoryScanner";
 import { classifyRepositoryOutcome, coverageLabel } from "../shared/repositoryOutcome";
@@ -209,7 +209,7 @@ export async function getScanDetail(userId: number, scanKey: string) {
   const derivedWaves = deriveRemediationWaves(evaluatedFindings, relationships);
   const evaluatedMetrics = summarizeEvaluatedFindings(evaluatedFindings);
 
-  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan: decodeMigrationPlan(assumptions), recommendations, relationships, waves, blastRadius, derivedWaves, userConfigured };
+  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan: decodeMigrationPlan(assumptions), recommendations: refreshSavedRecommendations(findings, recommendations), relationships, waves, blastRadius, derivedWaves, userConfigured };
 }
 
 export async function saveMoscaAssumptions(

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { defaultScenario } from "@/lib/ecdatUi";
 import { getStaticScenario, isStaticDeployment } from "@/lib/staticDemo";
@@ -27,7 +27,8 @@ type ActiveScanView = {
 export function useActiveEcdatScan() {
   const { isAuthenticated } = useAuth();
   const [location] = useLocation();
-  const explicitScanKey = scanKeyFromRemediationPath(location);
+  const search = useSearch();
+  const explicitScanKey = scanKeyFromRemediationPath(location) ?? (location === "/inventory" ? new URLSearchParams(search).get("scan") ?? undefined : undefined);
   const qaState = typeof window !== "undefined" && import.meta.env.DEV
     ? new URLSearchParams(window.location.search).get("qaState")
     : null;

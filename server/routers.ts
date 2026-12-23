@@ -87,12 +87,14 @@ export const appRouter = router({
     chat: protectedProcedure
       .input(z.object({
         scanKey: z.string().min(1),
+        findingKey: z.string().min(1).max(48).optional(),
         messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(1400) })).min(1).max(8),
       }))
       .mutation(async ({ ctx, input }) => {
         const detail = await getScanDetail(ctx.user.id, input.scanKey);
         const findingKeys = detail.findings.map(finding => finding.findingKey);
-        const raw = await invokeGeminiAnalyst(buildCryptoAnalystPrompt(detail), input.messages);
+        if (input.findingKey && !findingKeys.includes(input.findingKey)) throw new TRPCError({ code: "NOT_FOUND", message: "Finding not found in this assessment." });
+        const raw = await invokeGeminiAnalyst(buildCryptoAnalystPrompt(detail, input.findingKey), input.messages);
         return parseCopilotReply(raw, findingKeys);
       }),
   }),

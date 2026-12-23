@@ -5,16 +5,22 @@ type ScanDetail = Awaited<ReturnType<typeof getScanDetail>>;
 export type CopilotMessage = { role: "user" | "assistant"; content: string };
 export type CopilotReply = { content: string; focusFindingKey: string | null };
 
-export function buildCryptoAnalystPrompt(detail: ScanDetail) {
+export function prioritizeFinding<T extends { findingKey: string }>(rows: T[], focusFindingKey?: string): T[] {
+  if (!focusFindingKey) return rows;
+  return [...rows.filter(item => item.findingKey === focusFindingKey), ...rows.filter(item => item.findingKey !== focusFindingKey)];
+}
+
+export function buildCryptoAnalystPrompt(detail: ScanDetail, focusFindingKey?: string) {
   const assumptions = detail.assumptions.map(item => `${item.label}: ${item.value} ${item.unit}`).join("; ");
-  const findings = detail.findings.slice(0, 16).map(finding => `- ${finding.findingKey}: ${finding.algorithm} in ${finding.assetName}; ${finding.riskLevel} risk; role ${finding.cryptoRole}; quantum-vulnerable ${finding.quantumVulnerable ? "yes" : "no"}; potential HNDL ${finding.hndlExposure ? "yes" : "no"}; source ${finding.sourceLocation}`).join("\n");
+  const findings = prioritizeFinding(detail.findings, focusFindingKey).slice(0, 16).map(finding => `- ${finding.findingKey}: ${finding.algorithm} in ${finding.assetName}; ${finding.riskLevel} risk; role ${finding.cryptoRole}; quantum-vulnerable ${finding.quantumVulnerable ? "yes" : "no"}; potential HNDL ${finding.hndlExposure ? "yes" : "no"}; source ${finding.sourceLocation}; evidence ${finding.evidence}; provenance ${finding.provenance}`).join("\n");
   const relationships = detail.relationships.slice(0, 24).map(item => `- ${item.sourceNode} → ${item.targetNode} (${item.relationship})`).join("\n");
-  const recommendations = detail.recommendations.slice(0, 12).map(item => `- ${item.findingKey}: ${item.candidate}; ${item.compatibility}; ${item.indicativeEffort}; ${item.indicativeLatency}`).join("\n");
+  const recommendations = prioritizeFinding(detail.recommendations, focusFindingKey).slice(0, 12).map(item => `- ${item.findingKey}: ${item.candidate}; ${item.compatibility}; ${item.indicativeEffort}; ${item.indicativeLatency}`).join("\n");
   const waves = detail.waves.slice(0, 8).map(item => `- Wave ${item.wave}: ${item.title}; ${item.scope}; ${item.indicativeEffort}`).join("\n");
 
   return `You are ECDAT's AI Crypto Analyst. Answer only from the supplied active scan context. You assist security engineers with evidence-backed cryptographic triage and post-quantum migration planning.
 
 Active scan: ${detail.scan.displayName}
+Selected finding: ${focusFindingKey ?? "No specific finding selected"}
 Metrics: ${detail.scan.totalAssets} assets; ${detail.scan.quantumVulnerableCount} quantum-vulnerable; ${detail.scan.hndlCount} potential HNDL; ${detail.scan.quantumReadiness}% readiness.
 Planning assumptions: ${assumptions}.
 

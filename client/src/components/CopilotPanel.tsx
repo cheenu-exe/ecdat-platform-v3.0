@@ -11,11 +11,7 @@ export function CopilotPanel({ scanKey, onFocusFinding, findingKey }: { scanKey:
     const userMessage: Message = { role: "user", content };
     const conversation = [...messages, userMessage].slice(-7).map(message => ({ role: message.role as "user" | "assistant", content: message.content.slice(0, 1400) }));
     setMessages(previous => [...previous, userMessage]);
-    if (findingKey) {
-      const last = conversation[conversation.length - 1];
-      last.content = (`Focus on saved finding key ${findingKey}. User question: ` + last.content).slice(0, 1400);
-    }
-    chat.mutate({ scanKey, messages: conversation }, {
+    chat.mutate({ scanKey, findingKey, messages: conversation }, {
       onSuccess: response => {
         setMessages(previous => [...previous, { role: "assistant", content: response.content }]);
         if (response.focusFindingKey) onFocusFinding?.(response.focusFindingKey);

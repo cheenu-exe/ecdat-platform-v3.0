@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labCheckKind, remediationLabUrl, rescanFindingStatus, scanKeyFromRemediationPath } from "./remediationReview";
+import { labCheckKind, labCheckOptions, recordedCommit, remediationLabUrl, rescanFindingStatus, scanKeyFromRemediationPath } from "./remediationReview";
 
 describe("real remediation review", () => {
   it("keeps saved assessment identity intact and URL-encodes finding identifiers", () => {
@@ -17,7 +17,14 @@ describe("real remediation review", () => {
     expect(labCheckKind("ML-KEM-999")).toBeNull();
     expect(labCheckKind("ML-KEM-768 + ML-DSA-65")).toBeNull();
     expect(labCheckKind("AES-256")).toBeNull();
+    expect(labCheckOptions("ML-KEM-768 for key establishment; ML-DSA-65 for signatures")).toEqual(["ML-KEM-768", "ML-DSA-65"]);
+    expect(labCheckOptions("SHA-256 or SHA-3-256")).toEqual(["SHA-256"]);
+    expect(labCheckOptions("AES-256-GCM with ML-KEM-768 key wrapping")).toEqual(["AES-256-GCM", "ML-KEM-768"]);
     expect(labCheckKind()).toBeNull();
+  });
+  it("trusts only stored commit SHAs for comparison", () => {
+    expect(recordedCommit([{ assumptionKey: "repository-commit", value: "a".repeat(40) }])).toBe("a".repeat(40));
+    expect(recordedCommit([{ assumptionKey: "repository-commit", value: "Not resolved" }])).toBeNull();
   });
   it("keeps an absent finding distinct from a verified remediation", () => {
     expect(rescanFindingStatus("one", [{ findingKey: "one" }], true)).toBe("detected");
