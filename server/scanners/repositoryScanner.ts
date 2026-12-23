@@ -210,19 +210,19 @@ function maskComments(source: string, extension: string) {
     const char = source[i]!;
     const next = source[i + 1] ?? "";
     if (lineComment) {
-      if (char === "\\n" || char === "\\r") { lineComment = false; output += char; }
+      if (char === "\n" || char === "\r") { lineComment = false; output += char; }
       else output += " ";
       continue;
     }
     if (blockComment) {
       if (char === "*" && next === "/") { output += "  "; i++; blockComment = false; }
-      else output += char === "\\n" || char === "\\r" ? char : " ";
+      else output += char === "\n" || char === "\r" ? char : " ";
       continue;
     }
     if (quote) {
       output += char;
       if (escaped) escaped = false;
-      else if (char === "\\\\") escaped = true;
+      else if (char === "\\") escaped = true;
       else if (char === quote) quote = "";
       continue;
     }
