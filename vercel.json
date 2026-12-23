@@ -1,0 +1,64 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "pnpm exec vite build",
+  "outputDirectory": "dist/public",
+  "rewrites": [
+    {
+      "source": "/api/trpc/:procedure",
+      "destination": "/api/trpc?__ecdat_procedure=:procedure"
+    },
+    {
+      "source": "/inventory",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/graph",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/migration",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pqc-dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pqc-demo/:mode",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/recommendations",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/roadmap",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reports",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/remediation-queue",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/remediation-queue/:scanId",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/remediation-lab/:scanId/:findingId",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/descent",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/404",
+      "destination": "/index.html"
+    }
+  ]
+}
