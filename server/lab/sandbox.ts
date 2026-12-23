@@ -50,7 +50,7 @@ export async function replayPatch(s: Sandbox, state: LabRecord) {
   const changed = applyExactEdit(source,state.patch);
   if (Buffer.byteLength(changed) > 120_000) throw new Error("Patched source exceeds scan limit.");
   await s.writeFiles([{path:`${repositoryRoot(state)}/${state.targetPath}`,content:Buffer.from(changed)}]);
-  if (await readSource(s,state.targetPath) !== changed) throw new Error("Patch write verification failed.");
+  if (await readSource(s,state,state.targetPath) !== changed) throw new Error("Patch write verification failed.");
   const result = await s.runCommand("git", ["diff","--no-ext-diff","--no-textconv","--",state.targetPath]);
   const diff = await result.stdout();
   if (result.exitCode || !diff.trim() || diff.length > 50_000) throw new Error("Patch diff could not be verified.");
