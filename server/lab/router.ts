@@ -29,6 +29,7 @@ async function dbRequired(user:User) {
   return db;
 }
 const safeJob = (job:typeof ecdatLabJobs.$inferSelect) => ({id:job.id,busy:job.busy && Date.now()-job.updatedAt.getTime()<300_000,state:job.state});
+function safeLabDiagnostic(error: unknown, stage: LabStage) { const raw = error instanceof Error ? error.message : String(error); const message = raw.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/(?:token|secret|password|api[_-]?key)=?[^\s&]+/gi, '[redacted]').slice(0, 500); const lower = message.toLowerCase(); if (/oidc|unauthorized|authentication|access token|\b401\b|\b403\b/.test(lower)) return 'Sandbox authentication failed. Verify Vercel OIDC and Sandbox access for this project.'; if (/quota|limit exceeded|billing|payment required|\b402\b/.test(lower)) return 'Sandbox capacity or billing limit reached. Check Vercel Sandbox usage and billing.'; if (/timeout|timed out|deadline/.test(lower)) return 'Sandbox provisioning or repository checkout timed out.'; if (/rate limit|\b429\b/.test(lower)) return 'GitHub or Sandbox rate limit reached. Wait before retrying.'; if (/revision|commit|reference|not found|\b404\b/.test(lower)) return 'The pinned commit could not be checked out. Confirm repository and commit access.'; if (/network|dns|connect|fetch|socket|econn/.test(lower)) return 'Sandbox could not reach the Git host while provisioning the pinned source.'; return 'Stage ' + stage + ' failed (' + (error instanceof Error ? error.name : 'UnknownError') + '): ' + (message || 'No diagnostic message returned.'); }
 async function executeStage(state:LabRecord,stage:LabStage) {
   switch(stage) {
     case "clone":
@@ -119,8 +120,9 @@ export const labRouter=router({
     delete state.error;
     try {await executeStage(state,input.stage);}
     catch(error){
-      // Do not return provider diagnostics, paths, credentials or SQL.
-      state.error=error instanceof TRPCError?error.message:({clone:"Clone or baseline failed. Check the pinned revision, supported source limits and Sandbox configuration.",recommend:"No valid single-file proposal was generated. Check the source and Gemini configuration.",patch:"Approved patch could not be applied and verified.",build:"Build environment failed or timed out. Retry when Sandbox is available.",rescan:"Patched-source rescan failed.",verify:"Comparison could not be completed.",select:"Invalid action."}[input.stage]);
+      // Return a redacted diagnostic category instead of hiding every provider failure.
+      state.error=error instanceof TRPCError?error.message:safeLabDiagnostic(error,input.stage);
+      console.error("[ecdat-lab-stage-failed]", { stage: input.stage, name: error instanceof Error ? error.name : "UnknownError", diagnostic: state.error });
       state.stage=claimed!.state.stage;
     }
     const [saved]=await db.update(ecdatLabJobs).set({state,busy:false,lease:null,updatedAt:new Date()}).where(and(owned,eq(ecdatLabJobs.lease,lease))).returning();
