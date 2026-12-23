@@ -9,7 +9,7 @@ const MAX_FILES = 40;
 const MAX_FILE_BYTES = 120_000;
 const MAX_TOTAL_BYTES = 600_000;
 const MAX_ARCHIVE_BYTES = 3_000_000;
-const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".java", ".go", ".c", ".h", ".cpp", ".hpp", ".rs"]);
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".java", ".go", ".c", ".h", ".cpp", ".hpp", ".rs", ".cs"]);
 const ANALYSIS_FILENAMES = new Set([
   "requirements.txt", "pipfile", "pyproject.toml", "setup.cfg", "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
   "pom.xml", "build.gradle", "build.gradle.kts", "go.mod", "go.sum", "gemfile", "cargo.toml", "dockerfile", "docker-compose.yml",
@@ -81,6 +81,10 @@ const STATIC_RULES: StaticRule[] = [
   { id: "rust-rsa", extensions: [".rs"], expression: /rsa::(?:pkcs1v15|pkcs8|jwt|oaep)/i, algorithm: "RSA", cryptoRole: "Signature or encryption", library: "Rust rsa crate", quantumVulnerable: true, quantumRisk: "High", classicalRisk: "Low", usageContext: "Rust RSA operation detected", dataLifetimeYears: 15, migrationMonths: 18 },
   { id: "rust-ring-aead", extensions: [".rs"], expression: /ring::aead::(?:SealingKey|OpeningKey|LessSafeKey|Nonce::)/i, algorithm: "AES-GCM (ring)", cryptoRole: "Authenticated encryption", library: "ring crate", quantumVulnerable: false, quantumRisk: "Low", classicalRisk: "Medium", usageContext: "Ring AEAD construction detected; verify nonce uniqueness", dataLifetimeYears: 7, migrationMonths: 6 },
   { id: "rust-ecdsa", extensions: [".rs"], expression: /ecdsa::(?:SigningKey|VerifyingKey|Signature)/i, algorithm: "ECDSA", cryptoRole: "Signature", library: "Rust ecdsa crate", quantumVulnerable: true, quantumRisk: "High", classicalRisk: "Low", usageContext: "Rust ECDSA operation detected", dataLifetimeYears: 12, migrationMonths: 15 },
+{ id: "webcrypto-aes-gcm", extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"], expression: /(?:subtle\.(?:encrypt|decrypt|generateKey)\s*\(\s*\{\s*name\s*:\s*["\x27`]AES-GCM|name\s*:\s*["\x27`]AES-GCM)/i, algorithm: "AES-GCM", cryptoRole: "Encryption", library: "Web Crypto API", quantumVulnerable: false, quantumRisk: "Low", classicalRisk: "Low", usageContext: "Web Crypto AES-GCM operation detected", confidence: 90, dataLifetimeYears: 7, migrationMonths: 6 },
+  { id: "dotnet-aes", extensions: [".cs"], expression: /\bAes\s*\.\s*Create\s*\(/i, algorithm: "AES (mode not observed)", cryptoRole: "Encryption", library: ".NET Cryptography", quantumVulnerable: false, quantumRisk: "Low", classicalRisk: "Low", usageContext: ".NET AES instance creation detected; verify mode and key size", confidence: 82, dataLifetimeYears: 7, migrationMonths: 6 },
+  { id: "dotnet-rsa", extensions: [".cs"], expression: /\bRSA\s*\.\s*Create\s*\(/i, algorithm: "RSA", cryptoRole: "Key establishment or signature", library: ".NET Cryptography", quantumVulnerable: true, quantumRisk: "High", classicalRisk: "Low", usageContext: ".NET RSA instance creation detected", confidence: 90, dataLifetimeYears: 15, migrationMonths: 18 },
+  { id: "dotnet-ecdsa", extensions: [".cs"], expression: /\bECDsa\s*\.\s*Create\s*\(/i, algorithm: "ECDSA", cryptoRole: "Signature", library: ".NET Cryptography", quantumVulnerable: true, quantumRisk: "High", classicalRisk: "Low", usageContext: ".NET ECDSA instance creation detected", confidence: 90, dataLifetimeYears: 12, migrationMonths: 15 },
 ];
 
 type DependencyRule = Omit<StaticRule, "extensions" | "expression" | "deriveAlgorithm"> & { packages: string[]; manifestNames: string[] };
@@ -196,6 +200,45 @@ function createFinding(repository: PublicGitHubRepository, branch: string, file:
   };
 }
 
+
+// Remove comments without changing offsets or line numbers. Quoted strings are
+// retained because algorithm identifiers commonly appear inside string literals.
+function maskComments(source: string, extension: string) {
+  let output = "";
+  let quote = "";
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  const python = extension === ".py";
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i]!;
+    const next = source[i + 1] ?? "";
+    if (lineComment) {
+      if (char === "\n" || char === "\r") { lineComment = false; output += char; }
+      else output += " ";
+      continue;
+    }
+    if (blockComment) {
+      if (char === "*" && next === "/") { output += "  "; i++; blockComment = false; }
+      else output += char === "\n" || char === "\r" ? char : " ";
+      continue;
+    }
+    if (quote) {
+      output += char;
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "'" || char === '"' || (!python && char === "`")) { quote = char; output += char; continue; }
+    if (!python && char === "/" && next === "/") { output += "  "; i++; lineComment = true; continue; }
+    if (!python && char === "/" && next === "*") { output += "  "; i++; blockComment = true; continue; }
+    if (python && char === "#") { output += " "; lineComment = true; continue; }
+    output += char;
+  }
+  return output;
+}
+
 function dependencyExpression(packages: string[]) {
   return new RegExp(`(?:^|[\\s"'/:<>=])(${packages.map(value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:[\\s"'@<>=:;,]|$)`, "im");
 }
@@ -209,7 +252,7 @@ export function analyzeRepositoryFiles(repository: PublicGitHubRepository, branc
     const applicableRules = [...STATIC_RULES, ...CONFIG_RULES];
     for (const rule of applicableRules) {
       if (!rule.extensions.includes(extension)) continue;
-      const match = rule.expression.exec(file.content);
+      const analysisContent = maskComments(file.content, extension);\n      const match = rule.expression.exec(analysisContent);
       if (!match || match.index === undefined) continue;
       const identity = `${file.path}:${rule.id}`;
       if (seen.has(identity)) continue;
@@ -358,7 +401,8 @@ export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher:
   const branch = metadata.default_branch;
   if (!branch || !/^[A-Za-z0-9._/-]+$/.test(branch)) throw new RepositoryScanError("The public repository did not provide a valid default branch.");
   const tree = await fetchJson<{ tree?: Array<{ path?: string; type?: string; size?: number }> }>(`https://api.github.com/repos/${repository.owner}/${repository.repository}/git/trees/${encodeURIComponent(branch)}?recursive=1`, fetcher);
-  const candidates = (tree.tree ?? []).filter(item => item.type === "blob" && typeof item.path === "string" && isAllowedAnalysisPath(item.path, item.size ?? 0)).sort((left, right) => Number(ANALYSIS_FILENAMES.has((right.path ?? "").split("/").at(-1)?.toLowerCase() ?? "")) - Number(ANALYSIS_FILENAMES.has((left.path ?? "").split("/").at(-1)?.toLowerCase() ?? ""))).slice(0, MAX_FILES);
+  const eligibleCandidates = (tree.tree ?? []).filter(item => item.type === "blob" && typeof item.path === "string" && isAllowedAnalysisPath(item.path, item.size ?? 0));
+  const candidates = eligibleCandidates.sort((left, right) => Number(ANALYSIS_FILENAMES.has((right.path ?? "").split("/").at(-1)?.toLowerCase() ?? "")) - Number(ANALYSIS_FILENAMES.has((left.path ?? "").split("/").at(-1)?.toLowerCase() ?? ""))).slice(0, MAX_FILES);
   const files: RepositorySourceFile[] = [];
   let byteBudget = MAX_TOTAL_BYTES;
   for (const candidate of candidates) {
@@ -370,7 +414,7 @@ export async function scanPublicGitHubRepository(repositoryUrl: string, fetcher:
     files.push({ path, content });
   }
   const findings = analyzeRepositoryFiles(repository, branch, files);
-  const skippedFileCount = Math.max(0, (tree.tree?.length ?? 0) - files.length);
+  const skippedFileCount = Math.max(0, eligibleCandidates.length - files.length);
   return {
     repository,
     branch,
