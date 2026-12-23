@@ -10,7 +10,7 @@ import { startLogin } from "@/const";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useActiveEcdatScan } from "@/hooks/useActiveEcdatScan";
 import { buildGlobalSearchItems } from "@/lib/globalSearch";
-import { Bell, Compass, FileText, FlaskConical, GitBranch, History, LayoutDashboard, LogOut, Moon, Route, ScanSearch, Search, ShieldAlert, ShieldCheck, Sun } from "lucide-react";
+import { Bell, ChevronRight, Compass, FileText, FlaskConical, GitBranch, History, LayoutDashboard, LogOut, Moon, Route, ScanSearch, Search, ShieldAlert, ShieldCheck, Sun } from "lucide-react";
 import { remediationQueueUrl } from "@/lib/labLaunch";
 import { useLocation } from "wouter";
 
