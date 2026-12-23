@@ -1,14 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import express from "express";
+import express, { type Request, type Response, type NextFunction } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { appRouter } from "../server/routers";
-import { createContext } from "../server/_core/context";
-import { ENV } from "../server/_core/env";
+import { appRouter } from "../routers";
+import { createContext } from "./context";
+import { ENV } from "./env";
 
 // Vercel invokes this app per request; do not bind a listening port.
 const app = express();
 app.disable("x-powered-by");
-app.use((_req, res, next) => {
+app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
