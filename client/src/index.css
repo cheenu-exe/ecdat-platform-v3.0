@@ -495,3 +495,98 @@ html:not(.dark) .sih-demo-main section.rounded-3xl:hover { border-color: rgba(0,
 .sih-demo-main > div { max-width: 100%; }
 .sih-demo-sidebar .sih-demo-nav-item { min-height: 40px; font-size: .875rem; }
 .sih-demo-sidebar .sih-demo-account p { font-size: .8125rem !important; }
+
+
+/* Shared Caido-inspired workspace rules: consistent hierarchy across every evidence page. */
+.sih-demo-main {
+  --workspace-surface: #171719;
+  --workspace-surface-raised: #1d1d1f;
+  --workspace-line: rgba(255,255,255,.10);
+  --workspace-muted: #a1a1aa;
+  color: #e8e8ea;
+}
+.sih-demo-main .observatory-page-header {
+  margin-bottom: .25rem;
+  min-height: 0;
+  padding: 1rem 1.2rem !important;
+  border-radius: 14px !important;
+}
+.sih-demo-main h1 { font-size: clamp(1.65rem, 2.5vw, 2rem) !important; line-height: 1.15 !important; }
+.sih-demo-main h2 { line-height: 1.25; }
+.sih-demo-main [class*="text-[8px]"],
+.sih-demo-main [class*="text-[9px]"],
+.sih-demo-main [class*="text-[10px]"],
+.sih-demo-main [class*="text-[11px]"] {
+  font-size: .75rem !important;
+  line-height: 1.5 !important;
+  letter-spacing: .025em !important;
+}
+.sih-demo-main [class~="text-xs"] { font-size: .8125rem !important; line-height: 1.55 !important; }
+.sih-demo-main [class~="text-sm"] { line-height: 1.55; }
+.sih-demo-main article.rounded-3xl,
+.sih-demo-main section.rounded-3xl,
+.sih-demo-main article.rounded-2xl,
+.sih-demo-main section.rounded-2xl,
+.sih-demo-main div.rounded-3xl {
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+.sih-demo-main [class*="bg-[#091423]"],
+.sih-demo-main [class*="bg-[#081321]"],
+.sih-demo-main [class*="bg-[#06101c]"] {
+  background-color: var(--workspace-surface) !important;
+}
+.sih-demo-main table { font-size: .875rem; }
+.sih-demo-main th {
+  font-size: .75rem !important;
+  font-weight: 600;
+  letter-spacing: .04em !important;
+}
+.sih-demo-main td { font-size: .875rem; line-height: 1.5; }
+.sih-demo-main input,
+.sih-demo-main select,
+.sih-demo-main textarea { min-height: 2.5rem; font-size: .875rem !important; }
+.sih-demo-main button { font-size: .875rem; }
+.sih-demo-main button[class*="text-[10px]"],
+.sih-demo-main button[class*="text-[11px]"] { font-size: .75rem !important; }
+.sih-demo-main .rounded-3xl.border-dashed,
+.sih-demo-main .rounded-2xl.border-dashed { border-radius: 12px !important; }
+.sih-demo-main .overflow-x-auto { scrollbar-width: thin; }
+html:not(.dark) .sih-demo-main {
+  --workspace-surface: #ffffff;
+  --workspace-surface-raised: #f7f8fa;
+  --workspace-line: rgba(20,24,35,.12);
+  --workspace-muted: #626875;
+  color: #202431;
+}
+html:not(.dark) .sih-demo-main [class*="bg-[#091423]"],
+html:not(.dark) .sih-demo-main [class*="bg-[#081321]"],
+html:not(.dark) .sih-demo-main [class*="bg-[#06101c]"],
+html:not(.dark) .sih-demo-main [class*="bg-[#07111d]"] {
+  background-color: #ffffff !important;
+}
+html:not(.dark) .sih-demo-main [class*="bg-black/"],
+html:not(.dark) .sih-demo-main [class*="bg-white/[0.025]"],
+html:not(.dark) .sih-demo-main [class*="bg-white/[0.035]"] {
+  background-color: #f5f6f8 !important;
+}
+html:not(.dark) .sih-demo-main [class*="border-white/"],
+html:not(.dark) .sih-demo-main [class*="border-white["] {
+  border-color: rgba(20,24,35,.13) !important;
+}
+html:not(.dark) .sih-demo-main [class*="text-cyan-"] { color: #b93812 !important; }
+html:not(.dark) .sih-demo-main [class*="text-rose-"] { color: #c62828 !important; }
+html:not(.dark) .sih-demo-main [class*="text-amber-"] { color: #936100 !important; }
+html:not(.dark) .sih-demo-main [class*="text-emerald-"] { color: #187747 !important; }
+html:not(.dark) .sih-demo-main [class*="text-slate-100"],
+html:not(.dark) .sih-demo-main [class*="text-slate-200"],
+html:not(.dark) .sih-demo-main [class*="text-white"] { color: #202431 !important; }
+html:not(.dark) .sih-demo-main [class*="text-slate-300"],
+html:not(.dark) .sih-demo-main [class*="text-slate-400"] { color: #626875 !important; }
+html:not(.dark) .sih-demo-main [class*="text-slate-500"],
+html:not(.dark) .sih-demo-main [class*="text-slate-600"] { color: #777e89 !important; }
+@media (max-width: 760px) {
+  .sih-demo-main { padding: 1rem !important; }
+  .sih-demo-main .observatory-page-header { padding: .9rem 1rem !important; }
+  .sih-demo-main .grid.grid-cols-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
