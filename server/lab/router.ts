@@ -87,6 +87,10 @@ export const labRouter=router({
     const finding=detail.findings.find(f=>f.findingKey===input.findingKey);
     const commit=detail.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value;
     if(detail.scan.scenario!=="repository-static"||!detail.scan.repositoryUrl||!commit||!/^[a-f0-9]{40}$/i.test(commit)||!finding?.quantumVulnerable||!allowedPatchPath(finding.assetName)) throw new TRPCError({code:"BAD_REQUEST",message:"Select a quantum-vulnerable regular source finding from a pinned public repository scan."});
+    const plannerRecord=detail.migrationPlan.find(item=>item.findingKey===finding.findingKey && item.status==="In Progress");
+    if(!plannerRecord) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Add this finding to the Migration Planner and mark it In Progress before opening a remediation job."});
+    const plannedRecommendation=detail.recommendations.find(item=>item.findingKey===finding.findingKey);
+    const plannedStrategy={...strategyForFinding(finding),target:plannedRecommendation?.candidate || strategyForFinding(finding).target};
     const repository=parsePublicGitHubRepository(detail.scan.repositoryUrl).canonicalUrl;
     return db.transaction(async tx=>{
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
@@ -94,7 +98,7 @@ export const labRouter=router({
       if(existing)return safeJob(existing);
       const jobs=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.createdAt,new Date(Date.now()-86400000))));
       if(jobs.length>=3)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Daily lab limit: three jobs."});
-      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...strategyForFinding(finding),approved:false},commands:[],attempts:0}}).returning();
+      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...plannedStrategy,approved:false},commands:[],attempts:0}}).returning();
       return safeJob(job!);
     });
   }),
