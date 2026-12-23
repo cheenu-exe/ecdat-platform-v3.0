@@ -19,7 +19,6 @@ const ref = z.object({scanKey:z.string().min(1).max(32),findingKey:z.string().mi
 function availability(user:User) {
   if (process.env.ECDAT_LAB_ENABLED !== "true") return "Execution lab is disabled. Configure the execution service and enable ECDAT_LAB_ENABLED.";
   if (user.role !== "admin") return "The execution lab is currently limited to the verified workspace administrator.";
-  if (!process.env.GEMINI_API_KEY) return "Gemini is not configured.";
   return null;
 }
 async function dbRequired(user:User) {
