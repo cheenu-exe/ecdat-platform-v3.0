@@ -34,13 +34,13 @@ async function executeStage(state:LabRecord,stage:LabStage) {
   switch(stage) {
     case "clone":
       await withSandbox(state,async s => {
-        state.source=await readSource(s,state.targetPath);
+        state.source=await readSource(s,state,state.targetPath);
         if (state.source.length>30_000) throw new Error("Selected source exceeds recommendation limit.");
         state.baseline=await scanCopy(s,state);
         if (!state.baseline.findings.some(f=>f.findingKey===state.targetKey && f.quantumVulnerable)) throw new Error("Selected finding was not reproduced.");
-        const pkg=await s.runCommand("git",["ls-tree","HEAD","package.json"]);
+        const pkg=await s.runCommand("git",["-C",parsePublicGitHubRepository(state.repository).repository,"ls-tree","HEAD","package.json"]);
         if (/^100(?:644|755) blob /m.test(await pkg.stdout())) {
-          const manifest=JSON.parse(await readSource(s,"package.json"));
+          const manifest=JSON.parse(await readSource(s,state,"package.json"));
           state.manifest=JSON.stringify({dependencies:manifest.dependencies,devDependencies:manifest.devDependencies,engines:manifest.engines}).slice(0,5000);
         }
       });break;
