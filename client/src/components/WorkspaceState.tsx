@@ -3,6 +3,35 @@ import { AlertTriangle, LoaderCircle, SearchX } from "lucide-react";
 
 export function WorkspaceState({ state, title, description, onRetry }: { state: "loading" | "error" | "empty"; title: string; description: string; onRetry?: () => void }) {
   const Icon = state === "loading" ? LoaderCircle : state === "error" ? AlertTriangle : SearchX;
-  const nextStep = state === "empty" ? "Run a deterministic demo scan from the Command Center, then return here to explore the resulting evidence." : state === "error" ? "The active scan has not been changed. Retry when the workspace connection is available." : "Resolving active-scan evidence, relationships, and generated guidance.";
-  return <div className="mx-auto grid min-h-[300px] max-w-xl place-items-center px-5"><div className="observatory-state w-full rounded-3xl border border-white/8 p-8 text-center" role="status" aria-live="polite"><span className={`mx-auto grid h-11 w-11 place-items-center rounded-2xl ${state === "error" ? "bg-rose-300/10 text-rose-200" : "bg-cyan-300/10 text-cyan-100"}`}><Icon className={`h-5 w-5 ${state === "loading" ? "animate-spin" : ""}`} /></span><h2 className="mt-4 font-display text-xl font-semibold text-white">{title}</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">{description}</p>{state === "loading" ? <div className="mx-auto mt-5 grid max-w-xs grid-cols-3 gap-2" aria-hidden="true"><span className="h-1.5 rounded-full bg-cyan-300/30" /><span className="h-1.5 rounded-full bg-cyan-300/20" /><span className="h-1.5 rounded-full bg-cyan-300/10" /></div> : null}<div className="mx-auto mt-5 max-w-sm rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-left"><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-200/60">Workspace guidance</p><p className="mt-1.5 text-xs leading-5 text-slate-500">{nextStep}</p></div>{onRetry ? <Button variant="outline" onClick={onRetry} className="mt-5 border-cyan-300/20 bg-cyan-300/5 text-cyan-100 hover:bg-cyan-300/10">Try again</Button> : null}</div></div>;
+  const stateLabel = state === "loading" ? "Loading workspace" : state === "error" ? "Workspace issue" : "No scan data";
+  const nextStep = state === "empty"
+    ? "Start a demo scan from Command Center to populate this workspace with sample cryptographic evidence."
+    : state === "error"
+      ? "Your saved scan has not been changed. Retry the request; if the issue continues, check the workspace connection."
+      : "Loading the active scan, relationships, and generated guidance.";
+
+  return (
+    <section className="mx-auto grid min-h-[320px] max-w-2xl place-items-center px-4 py-8" aria-label={stateLabel}>
+      <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-950/[0.04] dark:border-white/10 dark:bg-[#171719] dark:shadow-black/20 sm:p-8" role="status" aria-live="polite">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+          <Icon className={`h-5 w-5 ${state === "loading" ? "animate-spin" : ""} ${state === "error" ? "text-rose-600 dark:text-rose-300" : ""}`} aria-hidden="true" />
+        </div>
+        <p className="mt-5 text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{stateLabel}</p>
+        <h2 className="mt-2 text-center font-display text-xl font-semibold tracking-tight text-slate-950 dark:text-white">{title}</h2>
+        <p className="mx-auto mt-2 max-w-lg text-center text-sm leading-6 text-slate-600 dark:text-slate-400">{description}</p>
+        {state === "loading" ? (
+          <div className="mx-auto mt-6 flex max-w-xs gap-2" aria-hidden="true">
+            <span className="h-1 flex-1 rounded-full bg-slate-200 dark:bg-white/10" />
+            <span className="h-1 flex-1 rounded-full bg-slate-300 dark:bg-white/15" />
+            <span className="h-1 flex-1 rounded-full bg-slate-200 dark:bg-white/10" />
+          </div>
+        ) : null}
+        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.025]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-slate-500 dark:text-slate-400">Recommended next step</p>
+          <p className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-400">{nextStep}</p>
+        </div>
+        {onRetry ? <div className="mt-5 flex justify-center"><Button variant="outline" onClick={onRetry}>Retry</Button></div> : null}
+      </div>
+    </section>
+  );
 }
