@@ -1,9 +1,9 @@
 # Remediation Lab: deployment and verification
 1. Apply `drizzle/postgres/0001_remediation_lab.sql` in Supabase SQL Editor.
-2. Verify the existing `DATABASE_URL`, `GEMINI_API_KEY` and `ADMIN_EMAIL` (the verified Google sign-in email) are configured on the server.
+2. Verify the existing `DATABASE_URL` and `ADMIN_EMAIL` (the verified Google sign-in email) are configured on the server.
 3. Verify the Vercel project has access to Vercel Sandbox and OIDC is enabled. Review Sandbox quotas in the dashboard; execution is not guaranteed free.
 4. Set `ECDAT_LAB_ENABLED=true` in Vercel Production and redeploy. Never expose provider tokens in VITE variables.
-5. Sign in as the administrator, scan an authorized public GitHub repository, select a quantum-vulnerable source finding and follow the seven stages.
+5. Sign in as the administrator, scan an authorized public GitHub repository, select a quantum-vulnerable source finding and follow the eight stages.
 
 Each execution uses a fresh disposable Sandbox pinned to the original commit. Patch approval is recorded; the same change is replayed for build and rescan. No pushes, deployments, app secrets or workspace credentials are injected. Only public npm registry dependency installation with lifecycle scripts disabled is allowed; network is denied for builds and tests. Three new jobs per administrator per day, one concurrent action, fourteen attempts per job; each sandbox is capped at three minutes. Supported build validation is currently a root npm project with a lockfile, explicit build and test scripts, and no custom npm registry. Other projects may be inspected and patched but validation is unverified. A bounded static scan plus successful exit codes is never cryptographic certification, and project-provided tests may be incomplete. The app reports incomplete coverage rather than claiming a successful security reduction.
 
@@ -17,3 +17,7 @@ Each execution uses a fresh disposable Sandbox pinned to the original commit. Pa
 6. **Build, tests, and rescan** run against the isolated patched copy. The final verdict is based on actual exit codes, equal scan scope, and before/after findings. Incomplete or unvalidated results remain inconclusive.
 
 The initial deterministic catalog is intentionally narrow (currently supported SHA-1 hash-agility source patterns). It is not a PQC primitive replacement. RSA/ECDH and signature migrations generally require protocol, provider, and peer compatibility work; absent a safe deterministic rule, Gemini can propose a change for review, but the system does not claim that proposal is correct or PQC-compliant.
+
+## Troubleshooting the clone stage
+
+The lab explicitly fetches the saved Git SHA from public GitHub, disables network access, checks out the fetched commit, and verifies HEAD before any analysis. A failed request reports whether Sandbox authentication, permission, quotas, initialization, fetch, isolation, checkout, source reading, or baseline reproduction failed. No raw provider credentials are exposed. You can retry the same existing job; the revised execution pipeline grants old pre-migration jobs a fresh bounded attempt budget once. If the finding is not marked In Progress, use the lab's Migration Planner action before retrying. Gemini is optional, only called when no deterministic rule matches and the operator opts in.

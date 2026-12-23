@@ -1,29 +1,49 @@
 import { Sandbox } from "@vercel/sandbox";
+import { LabFailure, sandboxCreationFailure } from "./failure";
 import { analyzeRepositoryFiles, isAllowedAnalysisPath, parsePublicGitHubRepository } from "../scanners/repositoryScanner";
 import type { LabRecord, LabScan } from "../../shared/remediationEngine";
 import { allowedPatchPath, applyExactEdit, safeLabPath } from "./patchPolicy";
 
 export async function withSandbox<T>(state: LabRecord, work: (sandbox: Sandbox) => Promise<T>) {
   const repo = parsePublicGitHubRepository(state.repository);
-  if (!/^[a-f0-9]{40}$/i.test(state.commit)) throw new Error("Invalid pinned revision.");
-  const sandbox = await Sandbox.create({ source: { type: "git", url: repo.canonicalUrl, revision: state.commit, depth: 1 }, persistent: false, timeout: 180_000, resources: { vcpus: 1 }, networkPolicy: { allow: ["github.com"] }, env: { CI: "true", GIT_TERMINAL_PROMPT: "0" } });
+  if (!/^[a-f0-9]{40}$/i.test(state.commit)) throw new LabFailure("Pinned commit", "Invalid pinned revision. Run a new repository assessment.");
+  let sandbox: Sandbox;
   try {
-    await sandbox.updateNetworkPolicy("deny-all");
-    const head = await sandbox.runCommand("git", ["rev-parse", "HEAD"]);
-    if (head.exitCode !== 0 || (await head.stdout()).trim() !== state.commit) throw new Error("Pinned revision could not be verified.");
+    // Fetch the actual saved SHA explicitly rather than relying on the provider's
+    // source-clone revision interpretation. No credentials or host env copied.
+    sandbox = await Sandbox.create({ persistent: false, timeout: 180_000, resources: { vcpus: 1 }, networkPolicy: { allow: ["github.com"] }, env: { CI: "true", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_LFS_SKIP_SMUDGE: "1" } });
+  } catch (error) { throw sandboxCreationFailure(error); }
+  const git = async (step: string, args: string[], message: string) => {
+    try {
+      const result = await sandbox.runCommand("git", args);
+      if (result.exitCode !== 0) throw new LabFailure(step, message);
+      return result;
+    } catch (error) {
+      if (error instanceof LabFailure) throw error;
+      throw new LabFailure(step, message);
+    }
+  };
+  try {
+    await git("Git initialization", ["init", "--quiet"], "Git could not initialize the isolated checkout.");
+    await git("Pinned Git fetch", ["-c", "protocol.file.allow=never", "-c", "http.followRedirects=false", "fetch", "--quiet", "--depth=1", "--no-tags", repo.canonicalUrl + ".git", state.commit], "The exact saved commit could not be fetched from the public GitHub repository. Confirm the commit is still accessible and retry.");
+    try { await sandbox.updateNetworkPolicy("deny-all"); }
+    catch { throw new LabFailure("Network isolation", "Sandbox network isolation could not be established. No repository code was executed."); }
+    await git("Git checkout", ["-c", "core.hooksPath=/dev/null", "checkout", "--quiet", "--detach", "FETCH_HEAD"], "The fetched revision could not be checked out.");
+    const head = await git("Commit verification", ["rev-parse", "HEAD"], "The checked-out commit could not be read.");
+    if ((await head.stdout()).trim().toLowerCase() !== state.commit.toLowerCase()) throw new LabFailure("Commit verification", "The checked-out revision differs from the saved assessment. No source changes were made.");
     return await work(sandbox);
   } finally { await sandbox.stop().catch(() => undefined); }
 }
 export async function readSource(s: Sandbox, path: string, maxBytes = 120_000) {
-  if (!safeLabPath(path)) throw new Error("Unsupported source path.");
+  if (!safeLabPath(path)) throw new LabFailure("Source path", "The source path is not supported by the isolated lab.");
   const bytes = await s.readFileToBuffer({ path });
-  if (!bytes || bytes.length > maxBytes || bytes.includes(0)) throw new Error("Source unavailable or exceeds scan limits.");
+  if (!bytes || bytes.length > maxBytes || bytes.includes(0)) throw new LabFailure("Source read", "A source file could not be read, is binary, or exceeds the configured size limit.");
   return bytes.toString("utf8");
 }
 export async function scanCopy(s: Sandbox, state: LabRecord, scope?: LabScan): Promise<LabScan> {
   const tree = await s.runCommand("git", ["ls-tree", "-r", "-l", "HEAD"]);
   const output = await tree.stdout();
-  if (tree.exitCode || output.length > 300_000) throw new Error("Repository tree unavailable or too large.");
+  if (tree.exitCode || output.length > 300_000) throw new LabFailure("Repository tree", "The repository tree could not be enumerated or is too large for the lab.");
   const candidates = output.trim().split("\n").flatMap(line => {
     const match = line.match(/^100(?:644|755) blob [a-f0-9]+\s+(\d+)\t(.+)$/);
     if (!match) return [];
@@ -36,7 +56,7 @@ export async function scanCopy(s: Sandbox, state: LabRecord, scope?: LabScan): P
     if (total + f.size > 600_000) return false;
     total += f.size; return true;
   }).slice(0,40).map(f => f.path);
-  if (!paths.includes(state.targetPath)) throw new Error("Selected source is not inside the scan scope.");
+  if (!paths.includes(state.targetPath)) throw new LabFailure("Baseline scope", "The selected source is not an eligible tracked file in the exact saved commit.");
   const files: {path:string;content:string}[] = [];
   for (let i=0;i<paths.length;i+=6) files.push(...await Promise.all(paths.slice(i,i+6).map(async path => ({path,content:await readSource(s,path)}))));
   const findings = analyzeRepositoryFiles(parsePublicGitHubRepository(state.repository), state.commit, files).map(f => ({ findingKey:f.findingKey, algorithm:f.algorithm, path:f.assetName, risk:f.riskLevel, quantumVulnerable:f.quantumVulnerable }));

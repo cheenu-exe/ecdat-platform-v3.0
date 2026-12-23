@@ -64,7 +64,8 @@ const pageTours: Record<string, Array<{ title: string; description: string }>> =
   "/remediation-lab": [
     { title: "Select finding", description: "Review the actual saved source evidence and authorize an isolated job." },
     { title: "Clone and analyze", description: "Pin the original Git commit and reproduce the selected finding." },
-    { title: "Recommend", description: "Review Gemini’s proposed source replacement and limitations." },
+    { title: "Approve strategy", description: "Review the saved PQC guidance and explicitly approve the migration strategy." },
+    { title: "Recommend", description: "Inspect the deterministic proposal or explicitly enable optional AI fallback." },
     { title: "Apply patch", description: "Explicitly approve the replacement and inspect the resulting Git diff." },
     { title: "Build and test", description: "Inspect actual command exit codes and logs, or an unsupported status." },
     { title: "Rescan", description: "Scan the patched source with the same detection engine and scope." },
@@ -86,7 +87,7 @@ const tourTargets: Record<string, string[]> = {
   "/reports": ["report-packages", "report-evidence", "report-preview"],
   "/history": ["history-list", "history-open", "history-filter"],
   "/remediation-queue": ["queue-findings", "queue-filter", "queue-findings"],
-  "/remediation-lab": ["lab-select", "lab-clone", "lab-recommend", "lab-patch", "lab-build", "lab-rescan", "lab-verify"],
+  "/remediation-lab": ["lab-select", "lab-clone", "lab-plan", "lab-recommend", "lab-patch", "lab-build", "lab-rescan", "lab-verify"],
 };
 
 function WorkspacePageTour({ routeKey }: { userKey: string; routeKey: string }) {
