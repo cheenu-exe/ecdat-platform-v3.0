@@ -441,3 +441,57 @@ html:not(.dark) .sih-demo-main article.rounded-3xl, html:not(.dark) .sih-demo-ma
 .repository-outcome-scope .repository-risk-panel,
 .repository-outcome-scope .repository-analysis-panel,
 .repository-outcome-scope .repository-activity-panel { display: none; }
+
+
+/* ECDAT workspace refinement: compact headers, readable type, restrained surfaces. */
+.observatory-page-header {
+  min-height: 0;
+  padding: 1rem 1.25rem !important;
+  gap: .75rem !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+  background: linear-gradient(110deg, #171719 0%, #141414 68%, #211711 100%) !important;
+}
+.observatory-page-header::before { display: none !important; }
+.observatory-page-header h1 { text-shadow: none !important; }
+.observatory-page-header .sih-demo-header-proof { align-self: center; }
+html:not(.dark) .observatory-page-header {
+  background: linear-gradient(110deg, #ffffff 0%, #f7f7f8 68%, #fff3ec 100%) !important;
+  box-shadow: none !important;
+}
+.sih-demo-main [class*="text-[9px]"],
+.sih-demo-main [class*="text-[10px]"],
+.sih-demo-main [class*="text-[11px]"],
+.sih-demo-sidebar [class*="text-[9px]"],
+.sih-demo-sidebar [class*="text-[10px]"],
+.sih-demo-sidebar [class*="text-[11px]"] {
+  font-size: .75rem !important;
+  line-height: 1.5 !important;
+  letter-spacing: normal !important;
+}
+.sih-demo-main [class~="text-xs"] { font-size: .8125rem !important; line-height: 1.55 !important; }
+.sih-demo-main article.rounded-3xl,
+.sih-demo-main section.rounded-3xl,
+.sih-demo-main article.rounded-2xl,
+.sih-demo-main section.rounded-2xl {
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+.sih-demo-main article.rounded-3xl,
+.sih-demo-main section.rounded-3xl {
+  background-color: #151517 !important;
+  background-image: none !important;
+}
+html:not(.dark) .sih-demo-main article.rounded-3xl,
+html:not(.dark) .sih-demo-main section.rounded-3xl {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04) !important;
+}
+.sih-demo-main article.rounded-3xl:hover,
+.sih-demo-main section.rounded-3xl:hover { border-color: rgba(255,255,255,.12) !important; }
+html:not(.dark) .sih-demo-main article.rounded-3xl:hover,
+html:not(.dark) .sih-demo-main section.rounded-3xl:hover { border-color: rgba(0,0,0,.14) !important; }
+.sih-demo-main > div { max-width: 100%; }
+.sih-demo-sidebar .sih-demo-nav-item { min-height: 40px; font-size: .875rem; }
+.sih-demo-sidebar .sih-demo-account p { font-size: .8125rem !important; }

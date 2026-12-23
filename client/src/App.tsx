@@ -13,6 +13,7 @@ import PqcDashboard from "./pages/PqcDashboard";
 import RemediationLab from "./pages/RemediationLab";
 import RemediationQueue from "./pages/RemediationQueue";
 import Reports from "./pages/Reports";
+import ScanHistory from "./pages/ScanHistory";
 import { Route, Switch, Router as WouterRouter } from "wouter";
 
 const appBase = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -41,6 +42,7 @@ function Router() {
     <Route path="/recommendations" component={Migration} />
     <Route path="/roadmap" component={Migration} />
     <Route path="/reports" component={Reports} />
+    <Route path="/history" component={ScanHistory} />
     <Route path="/remediation-queue/:scanId" component={RemediationQueue} />
     <Route path="/remediation-queue" component={RemediationQueue} />
     <Route path="/remediation-lab/:scanId/:findingId" component={RemediationLab} />
