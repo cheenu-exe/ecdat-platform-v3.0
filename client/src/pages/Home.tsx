@@ -81,6 +81,14 @@ export default function Home() {
       </div>
     </section>
 
+    {active.repositoryOutcome ? <section className="rounded-xl border border-white/10 bg-[#171719] px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className="border-white/15 text-sm">Repository outcome</Badge><span className="text-sm text-slate-400">{active.repositoryOutcome.outcome.label}</span></div><h2 className="mt-2 text-lg font-semibold text-white">{active.repositoryOutcome.outcome.title}</h2><p className="mt-1 text-sm text-slate-400">{active.repositoryOutcome.outcome.subtitle}</p></div>
+        <Button onClick={() => setLocation("/reports")} variant="outline" className="h-10 border-white/15 bg-white/[0.03] px-4 text-white">View evidence <ArrowRight className="ml-2 h-4 w-4" /></Button>
+      </div>
+      {active.repositoryOutcome.coverageIncomplete ? <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300/20 bg-amber-200/[0.05] px-3 py-2.5 text-sm text-amber-100"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span><strong>Discovery coverage incomplete.</strong> The result applies only to inspected files.</span></div> : null}
+    </section> : null}
+
     <section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
       <div className="rounded-2xl border border-white/10 bg-[#171719] p-5 md:p-6">
         <div className="flex items-center gap-2"><ScanSearch className="h-5 w-5 text-[#fdc448]" /><h2 className="font-display text-xl font-semibold text-white">New scan</h2></div>
