@@ -17,12 +17,12 @@ export function useMigrationPlan(workspace: ReturnType<typeof useActiveEcdatScan
   const records = workspace.usingSavedScan ? workspace.detail.data?.migrationPlan ?? [] : [];
   const items: MigrationItem[] = records.flatMap(record => {
     const candidate = candidates.find(c => c.finding.findingKey === record.findingKey);
-    if (!candidate || record.status === "Dismissed") return [];
+    if (!candidate || record.status === "Dismissed" || record.status === "Discovered") return [];
     return [{ findingKey: record.findingKey, assetName: candidate.finding.assetName, algorithm: candidate.finding.algorithm, candidate: candidate.recommendation.candidate, priority: candidate.priorityBand, complexity: candidate.recommendation.indicativeEffort, status: record.status, addedAt: record.addedAt }];
   });
   const dismissedFindingKeys = records.filter(record => record.status === "Dismissed").map(record => record.findingKey);
   const scanKey = workspace.usingSavedScan ? workspace.scanKey : undefined;
-  const change = (findingKey: string, status: MigrationPlanStatus | "Remove") => {
+  const change = (findingKey: string, status: Exclude<MigrationPlanStatus, "Discovered"> | "Remove") => {
     if (!scanKey) return toast.error("Save an assessment before changing its migration plan.");
     if (mutation.isPending) return;
     mutation.mutate({ scanKey, clear: false, findingKey, status });

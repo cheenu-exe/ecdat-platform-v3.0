@@ -11,7 +11,7 @@ import { getScanDetail } from "../ecdat";
 import { invokeGeminiAnalyst } from "../_core/gemini";
 import { parsePublicGitHubRepository } from "../scanners/repositoryScanner";
 import { allowedPatchPath, parseLabPatch } from "./patchPolicy";
-import { deterministicPatch, strategyForFinding } from "../../shared/remediationRules";
+import { deterministicPatch } from "../../shared/remediationRules";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 import { LabFailure } from "./failure";
 import { LAB_DRAFT_LIMIT, LAB_EXECUTION_LIMIT, LAB_WINDOW_MS, recentExecutionAttempts, executionBudget, countsAsExecution } from "./quota";
@@ -106,8 +106,9 @@ export const labRouter=router({
     if(detail.scan.scenario!=="repository-static"||!detail.scan.repositoryUrl||!commit||!/^[a-f0-9]{40}$/i.test(commit)||!finding?.quantumVulnerable||!allowedPatchPath(finding.assetName)) throw new TRPCError({code:"BAD_REQUEST",message:"Select a quantum-vulnerable regular source finding from a pinned public repository scan."});
     const plannerRecord=detail.migrationPlan.find(item=>item.findingKey===finding.findingKey && item.status==="In Progress");
     if(!plannerRecord) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Add this finding to the Migration Planner and mark it In Progress before opening a remediation job."});
-    const plannedRecommendation=detail.recommendations.find(item=>item.findingKey===finding.findingKey);
-    const plannedStrategy={...strategyForFinding(finding),target:plannedRecommendation?.candidate || strategyForFinding(finding).target};
+    const planned=detail.migrationStrategies.find(item=>item.findingKey===finding.findingKey);
+    if(!planned || planned.kind==="monitor") throw new TRPCError({code:"PRECONDITION_FAILED",message:"No actionable migration strategy is available for this finding."});
+    const plannedStrategy={target:planned.target,rationale:planned.rationale,validationGates:planned.validationGates,source:"pqc-guidance" as const};
     const repository=parsePublicGitHubRepository(detail.scan.repositoryUrl).canonicalUrl;
     return db.transaction(async tx=>{
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
@@ -151,12 +152,11 @@ export const labRouter=router({
       if (input.stage === "clone" || input.stage === "plan") {
         const detail=await getScanDetail(ctx.user.id,claimed!.scanKey);
         const finding=detail.findings.find(f=>f.findingKey===claimed!.findingKey);
-        const recommendation=detail.recommendations.find(r=>r.findingKey===claimed!.findingKey);
+        const strategy=detail.migrationStrategies.find(r=>r.findingKey===claimed!.findingKey);
         const planner=detail.migrationPlan.find(p=>p.findingKey===claimed!.findingKey && p.status==="In Progress");
-        if (!finding || !recommendation || !planner) throw new LabFailure("Migration Planner", "Mark this finding In Progress in the Migration Planner before continuing the lab.");
-        const strategy=strategyForFinding(finding);
-        state.strategy={...strategy,target:recommendation.candidate,approved:false};
-        if(input.stage==="plan" && input.strategyTarget!==recommendation.candidate) throw new LabFailure("Strategy changed", "Review the current migration candidate and approve it again.");
+        if (!finding || !strategy || strategy.kind==="monitor" || !planner) throw new LabFailure("Migration Planner", "Mark this finding In Progress in the Migration Planner before continuing the lab.");
+        state.strategy={target:strategy.target,rationale:strategy.rationale,validationGates:strategy.validationGates,source:"pqc-guidance",approved:false};
+        if(input.stage==="plan" && input.strategyTarget!==strategy.target) throw new LabFailure("Strategy changed", "Review the current migration candidate and approve it again.");
       }
       await executeStage(state,input.stage,input.allowAI===true);
     }

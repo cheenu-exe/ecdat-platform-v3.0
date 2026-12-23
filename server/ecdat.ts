@@ -1,4 +1,4 @@
-import { decodeMigrationPlan, migrationPlanPrefix, moscaAssumptionKeys, type MigrationPlanStatus } from "../shared/migrationPlan";
+import { decodeMigrationPlan, resolveMigrationPlan, migrationPlanPrefix, moscaAssumptionKeys, type MigrationPlanStatus } from "../shared/migrationPlan";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, like } from "drizzle-orm";
 import {
@@ -16,6 +16,7 @@ import { evaluateFindingRisk, summarizeEvaluatedFindings } from "./ecdatRisk";
 import { getSeededScenario, recommendationsFor, refreshSavedRecommendations, relationshipsFor, type ScenarioId, type SeedFinding, type SeedScenario, type SeedWave } from "./ecdatSeed";
 import { nanoid } from "nanoid";
 import { scanPublicGitHubRepository, type RepositoryScanResult } from "./scanners/repositoryScanner";
+import { buildFindingMigrationStrategies } from "./migrationPlanner";
 import { classifyRepositoryOutcome, coverageLabel } from "../shared/repositoryOutcome";
 
 function requiredDb() {
@@ -209,7 +210,15 @@ export async function getScanDetail(userId: number, scanKey: string) {
   const derivedWaves = deriveRemediationWaves(evaluatedFindings, relationships);
   const evaluatedMetrics = summarizeEvaluatedFindings(evaluatedFindings);
 
-  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan: decodeMigrationPlan(assumptions), recommendations: refreshSavedRecommendations(findings, recommendations), relationships, waves, blastRadius, derivedWaves, userConfigured };
+  // Older saved scans may lack recommendation rows. Derive missing guidance
+  // from their actual findings without inventing database IDs or mutating evidence.
+  const generated = recommendationsFor(findings);
+  const eligible = new Set(generated.map(item => item.findingKey));
+  const byKey = new Map(refreshSavedRecommendations(findings, recommendations).filter(item => eligible.has(item.findingKey)).map(item => [item.findingKey, item]));
+  const resolvedRecommendations = generated.map(item => byKey.get(item.findingKey) ?? item);
+  const migrationStrategies = buildFindingMigrationStrategies(evaluatedFindings, resolvedRecommendations);
+  const migrationPlan = resolveMigrationPlan(resolvedRecommendations.map(item => item.findingKey), decodeMigrationPlan(assumptions), scan.createdAt);
+  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan, migrationStrategies, recommendations: resolvedRecommendations, relationships, waves, blastRadius, derivedWaves, userConfigured };
 }
 
 export async function saveMoscaAssumptions(
@@ -252,7 +261,7 @@ export async function updateMigrationPlan(userId: number, input: { scanKey: stri
     if (!finding) throw new TRPCError({ code: "NOT_FOUND", message: "Finding does not belong to this assessment." });
     const key = migrationPlanPrefix + input.findingKey;
     await tx.delete(ecdatAssumptions).where(and(eq(ecdatAssumptions.scanKey, input.scanKey), eq(ecdatAssumptions.assumptionKey, key)));
-    if (input.status !== "Remove") await tx.insert(ecdatAssumptions).values({ scanKey: input.scanKey, assumptionKey: key, label: "User-recorded migration status", value: input.status, unit: "status", source: "User-recorded planning status; not technical verification", confidence: 100, userConfirmed: true });
+    await tx.insert(ecdatAssumptions).values({ scanKey: input.scanKey, assumptionKey: key, label: "User-recorded migration status", value: input.status === "Remove" ? "Discovered" : input.status, unit: "status", source: "User-recorded planning status; not technical verification", confidence: 100, userConfirmed: true });
   });
   return (await getScanDetail(userId, input.scanKey)).migrationPlan;
 }

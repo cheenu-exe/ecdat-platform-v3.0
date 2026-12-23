@@ -30,7 +30,7 @@ describe("ECDAT static repository scan persistence", () => {
       .mockReturnValueOnce({ from: () => ({ where: () => ({ limit: async () => [scan] }) }) })
       .mockReturnValueOnce({ from: () => ({ where: async () => persistedFindings }) })
       .mockReturnValueOnce({ from: () => ({ where: async () => assumptions }) })
-      .mockReturnValueOnce({ from: () => ({ where: async () => recommendations }) })
+      .mockReturnValueOnce({ from: () => ({ where: async () => [] }) })
       .mockReturnValueOnce({ from: () => ({ where: async () => relationships }) })
       .mockReturnValueOnce({ from: () => ({ where: async () => waves }) });
     const transaction = vi.fn(async (callback: (tx: { insert: typeof insert }) => Promise<unknown>) => callback({ insert }));
@@ -44,6 +44,8 @@ describe("ECDAT static repository scan persistence", () => {
     expect(values.mock.calls.find(call => call[0] === ecdatFindings)).toBeUndefined();
     expect(result.scan.scenario).toBe("repository-static");
     expect(result.findings[0]?.evidence).toContain("not executed");
+    expect(result.migrationPlan).toEqual([{findingKey:findings[0]!.findingKey,status:"Planned",addedAt:+createdAt}]);
+    expect(result.migrationStrategies[0]?.target).toBe(result.recommendations[0]?.candidate);
   });
 
   it("treats manifest-only wrapper evidence as a persistable repository-static finding", async () => {
@@ -81,5 +83,7 @@ describe("ECDAT static repository scan persistence", () => {
     expect(insert.mock.calls).toHaveLength(2);
     expect(result.findings).toEqual([]);
     expect(result.waves).toEqual([]);
+    expect(result.migrationPlan).toEqual([]);
+    expect(result.migrationStrategies).toEqual([]);
   });
 });
