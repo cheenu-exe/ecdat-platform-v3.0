@@ -12,7 +12,7 @@ export default function ScanHistory() {
 
   function openScan(scanKey: string) {
     window.localStorage.setItem("ecdat-last-scan", scanKey);
-    setLocation("/");
+    setLocation("/inventory");
   }
 
   if (isLoading) return <div className="mx-auto max-w-6xl"><EcdatHeader eyebrow="Workspace" title="Scan history" description="Your saved repository assessments, available across sessions." /><div className="mt-6"><WorkspaceState state="loading" title="Loading saved scans" description="Retrieving scan records for this account." /></div></div>;
