@@ -90,8 +90,8 @@ describe("scanner evidence classification", () => {
 
   it("ignores cryptographic examples inside line and block comments", () => {
     const findings = analyzeRepositoryFiles(repository, "main", [
-      { path: "src/example.ts", content: "// createSign('RSA-SHA256')\\n/* createCipheriv('aes-256-gcm', key, iv) */\\nconst ok = true;" },
-      { path: "src/example.py", content: "# hashlib.sha256(data)\\nvalue = 1" },
+      { path: "src/example.ts", content: "// createSign('RSA-SHA256')\n/* createCipheriv('aes-256-gcm', key, iv) */\nconst ok = true;" },
+      { path: "src/example.py", content: "# hashlib.sha256(data)\nvalue = 1" },
     ]);
     expect(findings).toHaveLength(0);
   });
@@ -99,7 +99,7 @@ describe("scanner evidence classification", () => {
   it("detects Web Crypto AES-GCM and .NET asymmetric primitives", () => {
     const findings = analyzeRepositoryFiles(repository, "main", [
       { path: "src/crypto.ts", content: 'await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);' },
-      { path: "Crypto.cs", content: "using var aes = Aes.Create();\\nusing var rsa = RSA.Create();" },
+      { path: "Crypto.cs", content: "using var aes = Aes.Create();\nusing var rsa = RSA.Create();" },
     ]);
     expect(findings.map(finding => finding.algorithm)).toEqual(expect.arrayContaining(["AES-GCM", "RSA"]));
     expect(findings.some(finding => finding.library === "Web Crypto API")).toBe(true);
@@ -108,7 +108,7 @@ describe("scanner evidence classification", () => {
 
   it("preserves source line numbers after comments are masked", () => {
     const findings = analyzeRepositoryFiles(repository, "main", [
-      { path: "src/crypto.ts", content: "// sample\\nconst signer = createSign('RSA-SHA256');" },
+      { path: "src/crypto.ts", content: "// sample\nconst signer = createSign('RSA-SHA256');" },
     ]);
     expect(findings[0]?.sourceLocation).toContain(":2");
   });
