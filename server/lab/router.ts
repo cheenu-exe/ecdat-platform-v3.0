@@ -11,6 +11,7 @@ import { getScanDetail } from "../ecdat";
 import { invokeGeminiAnalyst } from "../_core/gemini";
 import { parsePublicGitHubRepository } from "../scanners/repositoryScanner";
 import { allowedPatchPath, parseLabPatch } from "./patchPolicy";
+import { deterministicPatch, strategyForFinding } from "../../shared/remediationRules";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 
 const uid = () => randomUUID().replaceAll("-","");
@@ -18,7 +19,6 @@ const ref = z.object({scanKey:z.string().min(1).max(32),findingKey:z.string().mi
 function availability(user:User) {
   if (process.env.ECDAT_LAB_ENABLED !== "true") return "Execution lab is disabled. Configure the execution service and enable ECDAT_LAB_ENABLED.";
   if (user.role !== "admin") return "The execution lab is currently limited to the verified workspace administrator.";
-  if (!process.env.GEMINI_API_KEY) return "Gemini is not configured.";
   return null;
 }
 async function dbRequired(user:User) {
@@ -86,6 +86,10 @@ export const labRouter=router({
     const finding=detail.findings.find(f=>f.findingKey===input.findingKey);
     const commit=detail.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value;
     if(detail.scan.scenario!=="repository-static"||!detail.scan.repositoryUrl||!commit||!/^[a-f0-9]{40}$/i.test(commit)||!finding?.quantumVulnerable||!allowedPatchPath(finding.assetName)) throw new TRPCError({code:"BAD_REQUEST",message:"Select a quantum-vulnerable regular source finding from a pinned public repository scan."});
+    const plannerRecord=detail.migrationPlan.find(item=>item.findingKey===finding.findingKey && item.status==="In Progress");
+    if(!plannerRecord) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Add this finding to the Migration Planner and mark it In Progress before opening a remediation job."});
+    const plannedRecommendation=detail.recommendations.find(item=>item.findingKey===finding.findingKey);
+    const plannedStrategy={...strategyForFinding(finding),target:plannedRecommendation?.candidate || strategyForFinding(finding).target};
     const repository=parsePublicGitHubRepository(detail.scan.repositoryUrl).canonicalUrl;
     return db.transaction(async tx=>{
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
@@ -93,7 +97,7 @@ export const labRouter=router({
       if(existing)return safeJob(existing);
       const jobs=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.createdAt,new Date(Date.now()-86400000))));
       if(jobs.length>=3)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Daily lab limit: three jobs."});
-      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",commands:[],attempts:0}}).returning();
+      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...plannedStrategy,approved:false},commands:[],attempts:0}}).returning();
       return safeJob(job!);
     });
   }),
@@ -105,7 +109,7 @@ export const labRouter=router({
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
       const [job]=await tx.select().from(ecdatLabJobs).where(owned).for("update");
       if(!job)throw new TRPCError({code:"NOT_FOUND"});
-      if(nextLabStage(job.state.stage)!==input.stage || (input.stage==="patch" && input.approve!==true))throw new TRPCError({code:"BAD_REQUEST",message:"Complete the preceding stage and explicitly approve the patch."});
+      if(nextLabStage(job.state.stage)!==input.stage || ((input.stage==="plan" || input.stage==="patch") && input.approve!==true))throw new TRPCError({code:"BAD_REQUEST",message:"Complete the preceding stage and explicitly approve the migration strategy or exact patch."});
       if((job.state.attempts??0)>=14)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Lab action limit reached."});
       const active=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),eq(ecdatLabJobs.busy,true),gte(ecdatLabJobs.updatedAt,new Date(Date.now()-300000))));
       if(active.length)throw new TRPCError({code:"CONFLICT",message:"A lab action is already running."});

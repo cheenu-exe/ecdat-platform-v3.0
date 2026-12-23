@@ -1,4 +1,4 @@
-export const labStages = ["select", "clone", "recommend", "patch", "build", "rescan", "verify"] as const;
+export const labStages = ["select", "clone", "plan", "recommend", "patch", "build", "rescan", "verify"] as const;
 export type LabStage = typeof labStages[number];
 export type LabCommand = { label: string; exitCode: number | null; output: string; milliseconds: number };
 export type LabObservation = { findingKey: string; algorithm: string; path: string; risk: string; quantumVulnerable: boolean };
@@ -7,7 +7,8 @@ export type LabPatch = { path: string; before: string; after: string; rationale:
 export type LabRecord = {
   repository: string; commit: string; targetPath: string; targetKey: string;
   stage: LabStage; baseline?: LabScan; source?: string; manifest?: string;
-  patch?: LabPatch; diff?: string; approved?: boolean; commands: LabCommand[];
+  strategy?: { target: string; rationale: string; validationGates: string[]; source: "pqc-guidance"; approved: boolean };
+  patch?: LabPatch; patchSource?: "deterministic" | "ai-fallback"; diff?: string; approved?: boolean; commands: LabCommand[];
   buildOk?: boolean; testsOk?: boolean; dependencyOk?: boolean; after?: LabScan;
   comparison?: { removed: LabObservation[]; remaining: LabObservation[]; added: LabObservation[]; targetRemoved: boolean; verdict: "improved" | "unresolved" | "inconclusive" };
   error?: string; attempts?: number;
