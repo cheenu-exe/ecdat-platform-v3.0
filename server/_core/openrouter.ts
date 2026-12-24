@@ -2,7 +2,6 @@ import { TRPCError } from "@trpc/server";
 import type { CopilotMessage } from "../ecdatCopilot";
 
 const MODEL_ID = /^[a-z0-9._-]+\/[a-z0-9._:-]+$/i;
-const RETRYABLE_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504]);
 const MAX_MODEL_ATTEMPTS = 4;
 
 function configuredModels() {
@@ -58,9 +57,9 @@ function statusMessage(status: number, retryAfter?: string | null) {
     401: "Check the server-side OpenRouter API key.",
     402: "The OpenRouter account has insufficient credits.",
     403: "The OpenRouter account or provider denied this request.",
-    404: "The selected model does not support this request format or is unavailable.",
+    404: "No configured model supports this request format or is available.",
     408: "The model request timed out.",
-    429: "The selected model route is rate-limited.",
+    429: "All configured model routes are currently rate-limited.",
   };
   const retry = retryAfter && /^\d+$/.test(retryAfter)
     ? " Provider retry-after: " + retryAfter + " seconds."
@@ -70,9 +69,9 @@ function statusMessage(status: number, retryAfter?: string | null) {
 
 /**
  * Shared OpenRouter client for both the AI Crypto Analyst and Remediation Lab.
- * Fallbacks are explicit model IDs configured server-side; no client can select
- * models or cause arbitrary provider routing. Only transient/model-route
- * failures advance to the next configured model.
+ * Model fallback is delegated to OpenRouter's supported `models` array. The
+ * ordered model IDs are server-configured; clients cannot select providers or
+ * models. Provider data collection remains denied on every route.
  */
 export async function invokeOpenRouterAnalyst(
   system: string,
@@ -100,110 +99,83 @@ export async function invokeOpenRouterAnalyst(
     ])),
   };
 
-  const failures: Array<{ model: string; status?: number; retryAfter?: string | null; network?: boolean }> = [];
-
-  for (const model of models) {
-    let response: Response;
-    try {
-      response = await fetcher("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(patchMode ? 90000 : 45000),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + key,
+  let response: Response;
+  try {
+    response = await fetcher("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(patchMode ? 90000 : 45000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key,
+      },
+      body: JSON.stringify({
+        models,
+        stream: false,
+        max_tokens: patchMode ? 8192 : 1400,
+        messages: [
+          { role: "system", content: system + " Return only the requested JSON object." },
+          ...messages,
+        ],
+        provider: {
+          require_parameters: true,
+          data_collection: "deny",
+          allow_fallbacks: true,
         },
-        body: JSON.stringify({
-          model,
-          stream: false,
-          max_tokens: patchMode ? 8192 : 1400,
-          messages: [
-            { role: "system", content: system + " Return only the requested JSON object." },
-            ...messages,
-          ],
-          provider: {
-            require_parameters: true,
-            data_collection: "deny",
-            allow_fallbacks: true,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: patchMode ? "lab_patch" : "analyst_reply",
+            strict: true,
+            schema,
           },
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: patchMode ? "lab_patch" : "analyst_reply",
-              strict: true,
-              schema,
-            },
-          },
-        }),
-      });
-    } catch {
-      failures.push({ model, network: true });
-      continue;
-    }
-
-    const body = await response.json().catch(() => null) as {
-      error?: { code?: number | string };
-      choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>;
-    } | null;
-    const status = !response.ok
-      ? response.status
-      : body?.error
-        ? Number(body.error.code) || response.status
-        : undefined;
-
-    if (status !== undefined) {
-      if (RETRYABLE_STATUSES.has(status) && model !== models[models.length - 1]) {
-        failures.push({ model, status, retryAfter: response.headers.get("retry-after") });
-        continue;
-      }
-
-      failures.push({ model, status, retryAfter: response.headers.get("retry-after") });
-      if (status === 429) {
-        throw new TRPCError({
-          code: "TOO_MANY_REQUESTS",
-          message: "OpenRouter rate limit reached for all available model attempts. Wait for the provider reset or configure alternative model IDs in OPENROUTER_FALLBACK_MODELS. " +
-            statusMessage(status, response.headers.get("retry-after")),
-        });
-      }
-      const code = status === 401 || status === 403 || status === 402
-        ? "PRECONDITION_FAILED"
-        : "SERVICE_UNAVAILABLE";
-      throw new TRPCError({
-        code,
-        message: "OpenRouter " + status + ". " + statusMessage(status, response.headers.get("retry-after")),
-      });
-    }
-
-    const choice = body?.choices?.[0];
-    if (choice?.finish_reason === "length") {
-      throw new TRPCError({
-        code: "SERVICE_UNAVAILABLE",
-        message: "OpenRouter output was truncated. Try a model with a larger output limit.",
-      });
-    }
-    if (choice?.finish_reason === "stop" && validStructuredOutput(choice.message?.content, fields, patchMode)) {
-      return choice.message!.content as string;
-    }
-
-    // Invalid output is not a rate-limit/provider availability failure. Do not
-    // silently send the same potentially sensitive prompt to another model.
+        },
+      }),
+    });
+  } catch {
     throw new TRPCError({
       code: "SERVICE_UNAVAILABLE",
-      message: "OpenRouter returned incomplete or invalid structured output.",
+      message: "OpenRouter timed out or could not connect. No assessment changes were made.",
     });
   }
 
-  const allRateLimited = failures.length > 0 && failures.every(item => item.status === 429);
-  if (allRateLimited) {
+  const body = await response.json().catch(() => null) as {
+    error?: { code?: number | string };
+    choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>;
+  } | null;
+  const status = !response.ok
+    ? response.status
+    : body?.error
+      ? Number(body.error.code) || response.status
+      : undefined;
+
+  if (status !== undefined) {
+    const retryable = status === 404 || status === 408 || status === 429 || status >= 500;
+    const code = status === 429
+      ? "TOO_MANY_REQUESTS"
+      : status === 401 || status === 402 || status === 403
+        ? "PRECONDITION_FAILED"
+        : "SERVICE_UNAVAILABLE";
     throw new TRPCError({
-      code: "TOO_MANY_REQUESTS",
-      message: "All configured OpenRouter model routes are rate-limited. Wait for the provider reset or configure alternative model IDs in OPENROUTER_FALLBACK_MODELS.",
+      code,
+      message: "OpenRouter " + status + ". " + statusMessage(status, response.headers.get("retry-after")) +
+        (retryable && models.length > 1 ? " The configured model fallback list was also supplied to OpenRouter." : ""),
     });
+  }
+
+  const choice = body?.choices?.[0];
+  if (choice?.finish_reason === "length") {
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message: "OpenRouter output was truncated. Try a model with a larger output limit.",
+    });
+  }
+  if (choice?.finish_reason === "stop" && validStructuredOutput(choice.message?.content, fields, patchMode)) {
+    return choice.message!.content as string;
   }
 
   throw new TRPCError({
     code: "SERVICE_UNAVAILABLE",
-    message: "Could not reach an available OpenRouter model route. Tried " + failures.length +
-      " configured model(s). Check provider status and server connectivity.",
+    message: "OpenRouter returned incomplete or invalid structured output.",
   });
 }
