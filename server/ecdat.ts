@@ -271,15 +271,27 @@ export async function updateMigrationPlan(userId: number, input: { scanKey: stri
 
 export async function getExportPayload(userId: number, scanKey: string) {
   const detail = await getScanDetail(userId, scanKey);
-  return {
-    cbom: buildCycloneDxOrientedCbom({
+  const demo = detail.scan.scenario !== "repository-static";
+  const displayName = (demo ? "[DEMO] " : "") + detail.scan.displayName;
+  const cbom = buildCycloneDxOrientedCbom({
       scanKey,
-      displayName: detail.scan.displayName,
+      displayName,
       createdAt: detail.scan.createdAt,
       findings: detail.findings,
-    }),
+    });
+  const keys = new Set(detail.findings.map(f => f.findingKey));
+  if (keys.size !== detail.findings.length || cbom.components.length !== keys.size ||
+      cbom.components.some(c => !keys.delete(c["bom-ref"]))) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Export references do not match this assessment." });
+  }
+  return {
+    cbom: { ...cbom, metadata: { ...cbom.metadata, properties: [
+      { name: "org.ecdat.scan", value: scanKey },
+      { name: "org.ecdat.origin", value: demo ? "demonstration" : "repository" },
+      { name: "org.ecdat.coverage", value: demo ? "synthetic" : detail.assumptions.find(a => a.assumptionKey === "repository-coverage")?.value ?? "unknown" },
+    ] } },
     reportHtml: buildExecutiveHtml({
-      displayName: detail.scan.displayName,
+      displayName,
       criticalCount: detail.scan.criticalCount,
       quantumVulnerableCount: detail.scan.quantumVulnerableCount,
       hndlCount: detail.scan.hndlCount,
