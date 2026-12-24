@@ -1,4 +1,4 @@
-import { reviewReason } from "@shared/labEligibility";
+import { reviewReason, configurationReview } from "@shared/labEligibility";
 import { WorkspaceState } from "@/components/WorkspaceState";
 import { EcdatMark } from "@/components/EcdatLogo";
 import { useMemo, useState } from "react";
@@ -52,7 +52,7 @@ export default function RemediationQueue() {
 
     <section data-tour="queue-findings" className="space-y-3" aria-label="Ranked remediation findings">
       {queue.map((finding, index) => {
-        const review = reviewReason(workspace.isDemo, finding, workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value);
+        const review = !configurationReview(workspace.isDemo,finding,workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value) && reviewReason(workspace.isDemo, finding, workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value);
         const score = riskScoreFor(finding.riskLevel, finding.quantumVulnerable);
         return <article key={finding.findingKey} className="grid gap-4 rounded-3xl border border-white/[0.08] bg-[#081321] p-5 transition hover:border-cyan-200/20 md:grid-cols-[auto_1fr_auto] md:items-center">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.04] font-mono text-sm font-semibold text-slate-300">#{index + 1}</div>
