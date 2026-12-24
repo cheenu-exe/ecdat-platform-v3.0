@@ -35,7 +35,7 @@ describe("migration strategy compiler", () => {
       source: "export function digest(value: string) { return value; }",
       strategy: { target: "SHA-256", rationale: "test", validationGates: [] },
     });
-    expect(tasks.find(task => task.id === "caller-impact")?.detail).toContain("coverage is incomplete");
+    expect(tasks.find(task => task.id === "caller-impact")?.detail).toContain("External/public consumers still require review");
     expect(hasBlockingMigrationTasks(tasks)).toBe(false);
   });
 });
