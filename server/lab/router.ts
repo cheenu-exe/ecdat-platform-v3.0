@@ -1,3 +1,4 @@
+import { configurationReview } from "../../shared/labEligibility";
 import { invokeGeminiAnalyst } from "../_core/gemini";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
@@ -99,10 +100,9 @@ export const labRouter=router({
     const detail=await getScanDetail(ctx.user.id,input.scanKey);
     const finding=detail.findings.find(f=>f.findingKey===input.findingKey);
     const commit=detail.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value;
-    if(detail.scan.scenario!=="repository-static"||!detail.scan.repositoryUrl||!commit||!/^[a-f0-9]{40}$/i.test(commit)||!finding?.quantumVulnerable||!allowedPatchPath(finding.assetName)) throw new TRPCError({code:"BAD_REQUEST",message:"Select a quantum-vulnerable regular source finding from a pinned public repository scan."});
-    const plannerRecord=detail.migrationPlan.find(item=>item.findingKey===finding.findingKey && item.status==="In Progress");
-    if(!plannerRecord) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Add this finding to the Migration Planner and mark it In Progress before opening a remediation job."});
-    const planned=detail.migrationStrategies.find(item=>item.findingKey===finding.findingKey);
+    const config=!!finding && configurationReview(detail.scan.scenario!=="repository-static",finding,commit);
+    if(detail.scan.scenario!=="repository-static"||!detail.scan.repositoryUrl||!commit||!/^[a-f0-9]{40}$/i.test(commit)||!finding||(!config && (!finding.quantumVulnerable||!allowedPatchPath(finding.assetName)))) throw new TRPCError({code:"BAD_REQUEST",message:"Select a quantum-vulnerable regular source finding from a pinned public repository scan."});
+    const planned=config ? {kind:"review",target:"Review NGINX transport configuration",rationale:"Verify the pinned configuration before manual review.",validationGates:["Review the configuration in its target environment"]} : detail.migrationStrategies.find(item=>item.findingKey===finding.findingKey);
     if(!planned || planned.kind==="monitor") throw new TRPCError({code:"PRECONDITION_FAILED",message:"No actionable migration strategy is available for this finding."});
     const plannedStrategy={target:planned.target,rationale:planned.rationale,validationGates:planned.validationGates,source:"pqc-guidance" as const};
     const repository=parsePublicGitHubRepository(detail.scan.repositoryUrl).canonicalUrl;
@@ -112,7 +112,7 @@ export const labRouter=router({
       if(existing)return safeJob(existing);
       const jobs=await tx.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).where(and(eq(ecdatLabJobs.userId,ctx.user.id),gte(ecdatLabJobs.createdAt,new Date(Date.now()-LAB_WINDOW_MS))));
       if(jobs.length>=LAB_DRAFT_LIMIT)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Saved-job limit: 30 new drafts per rolling 24 hours. You can still resume an existing job."});
-      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...plannedStrategy,approved:false},commands:[],attempts:0}}).returning();
+      const [job]=await tx.insert(ecdatLabJobs).values({id:uid(),userId:ctx.user.id,scanKey:input.scanKey,findingKey:input.findingKey,state:{configurationReview:config,repository,commit,targetPath:finding.assetName,targetKey:finding.findingKey,stage:"select",strategy:{...plannedStrategy,approved:false},commands:[],attempts:0}}).returning();
       return safeJob(job!);
     });
   }),
@@ -124,6 +124,7 @@ export const labRouter=router({
       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.id)).for("update");
       const [job]=await tx.select().from(ecdatLabJobs).where(owned).for("update");
       if(!job)throw new TRPCError({code:"NOT_FOUND"});
+      if(job.state.configurationReview && input.stage!=="clone") throw new TRPCError({code:"BAD_REQUEST",message:"Configuration review jobs cannot apply source patches."});
       if(nextLabStage(job.state.stage)!==input.stage || ((input.stage==="plan" || input.stage==="patch") && input.approve!==true))throw new TRPCError({code:"BAD_REQUEST",message:"Complete the preceding stage and explicitly approve the migration strategy or exact patch."});
       const attempts = job.state.executionVersion===2 ? (job.state.attempts??0) : job.state.stage==="select" || job.state.stage==="clone" ? 0 : (job.state.attempts??0);
       if(attempts>=14)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"This job has reached its safety limit of 14 actions. Review the previous error before starting a new assessment."});
@@ -150,14 +151,26 @@ export const labRouter=router({
         const finding=detail.findings.find(f=>f.findingKey===claimed!.findingKey);
         const strategy=detail.migrationStrategies.find(r=>r.findingKey===claimed!.findingKey);
         const planner=detail.migrationPlan.find(p=>p.findingKey===claimed!.findingKey && p.status==="In Progress");
+        if (state.configurationReview) {
+          if(!finding || !planner || !configurationReview(detail.scan.scenario!=="repository-static",finding,state.commit) || state.targetPath!==finding.assetName || input.stage!=="clone")
+            throw new LabFailure("Configuration review","Mark this pinned configuration finding In Progress before verifying it.");
+          await withSandbox(state,async sandbox=>{
+            const tree=await sandbox.runCommand("git",["ls-tree","HEAD","--",state.targetPath]);
+            const match=/^100(?:644|755) blob ([a-f0-9]{40})\t([^\n]+)\n?$/.exec(await tree.stdout());
+            if(tree.exitCode || !match || match[2]!==state.targetPath) throw new LabFailure("Configuration review","The pinned revision does not contain the selected regular file.");
+            state.verifiedBlob=match[1];
+          });
+          state.stage="clone";
+        } else {
         if (!finding || !strategy || strategy.kind==="monitor" || !planner) throw new LabFailure("Migration Planner", "Mark this finding In Progress in the Migration Planner before continuing the lab.");
         if(input.stage!=="clone" && input.stage!=="plan" && (!state.strategy?.approved || state.strategy.target!==strategy.target)) {
           throw new LabFailure("Strategy changed","The approved target no longer matches the planner. Stop and review the saved plan.");
         }
         if(input.stage==="clone" || input.stage==="plan") state.strategy={target:strategy.target,rationale:strategy.rationale,validationGates:strategy.validationGates,source:"pqc-guidance",approved:false};
         if(input.stage==="plan" && input.strategyTarget!==strategy.target) throw new LabFailure("Strategy changed", "Review the current migration candidate and approve it again.");
+        }
       }
-      await executeStage(state,input.stage,input.stage==="recommend" && !input.manual && input.allowAI===true && !ruleForJob(state),input.manual);
+      if(!state.configurationReview) await executeStage(state,input.stage,input.stage==="recommend" && !input.manual && input.allowAI===true && !ruleForJob(state),input.manual);
     }
     catch(error){
       // Do not return provider diagnostics, paths, credentials or SQL.
