@@ -59,7 +59,7 @@ function statusMessage(status: number, retryAfter?: string | null) {
     403: "The OpenRouter account or provider denied this request.",
     404: "No configured model supports this request format or is available.",
     408: "The model request timed out.",
-    429: "All configured model routes are currently rate-limited.",
+    429: "OpenRouter returned a rate limit. Model fallbacks can recover model-specific limits, but cannot bypass an account-wide free-tier quota. Wait for the quota reset or add credits if the account limit is exhausted.",
   };
   const retry = retryAfter && /^\d+$/.test(retryAfter)
     ? " Provider retry-after: " + retryAfter + " seconds."
