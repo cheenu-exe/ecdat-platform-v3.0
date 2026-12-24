@@ -69,7 +69,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
   const selectedGoKey=goKey?.length===1?goKey[0]:undefined;
   const manualValid=Boolean(manualBefore.trim() && manualAfter.trim() && manualRationale.trim() && manualBefore!==manualAfter && state?.source?.includes(manualBefore) && state.source.indexOf(manualBefore)===state.source.lastIndexOf(manualBefore));
   const manualNeeded=next==="recommend" && !ruleAvailable && !aiSelected;
-  const oldProposalError=next==="recommend" && (state?.errorStep==="No deterministic match" || state?.errorStep==="AI unavailable" || state?.error==="No valid single-file proposal was generated. Check the source and Gemini configuration.");
+  const oldProposalError=next==="recommend" && (state?.errorStep==="No deterministic match" || state?.errorStep==="AI unavailable" || state?.error?.includes("Gemini") || state?.error?.includes("No valid single-file proposal was generated."));
   const active=view??next??state?.stage??"select";
   const busy=Boolean(start.isPending||advance.isPending||job?.busy||markPlanned.isPending);
   const supported=!reason||config;
@@ -164,7 +164,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
                   {generation.error && <p role="alert">{generation.error.message}</p>}
                   {generation.data && <p role="status">Structured output verified at {new Date(generation.data.checkedAt).toLocaleTimeString()}. Proposal approval is separate.</p>}
                 </div>}
-                {!ruleAvailable && status.data?.aiAvailable && <ApprovalCheckbox title="Use optional AI fallback" detail="Selected public source and dependency metadata may be sent to Gemini." checked={aiSelected} onChange={setAllowAI} disabled={busy}/>}
+                {!ruleAvailable && status.data?.aiAvailable && <ApprovalCheckbox title="Use optional AI fallback" detail="Selected public source and dependency metadata may be sent to OpenRouter and its selected model provider." checked={aiSelected} onChange={setAllowAI} disabled={busy}/>}
                 {manualNeeded && <div className="space-y-3">
                   <DetailDisclosure label="Approved migration strategy">{state?.strategy?.target}<p className="mt-2">{state?.strategy?.rationale}</p></DetailDisclosure>
                   <DetailDisclosure label="Pinned source">{code(state?.source??"")}</DetailDisclosure>
