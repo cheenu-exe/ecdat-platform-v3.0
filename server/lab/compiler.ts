@@ -33,7 +33,7 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
   const imports = Array.from(source.matchAll(/^\s*import\s+(?:.+?\s+from\s+)?["']([^"']+)["']|require\(["']([^"']+)["']\)|from\s+["']([^"']+)["']/gm))
     .map(match => match[1] ?? match[2] ?? match[3]).filter(Boolean);
   const builtins = new Set(["assert","buffer","child_process","crypto","events","fs","http","https","net","os","path","stream","tls","url","util","worker_threads"]);
-  const packages = Array.from(new Set(imports.map(name => name!.startsWith("@") ? name!.split("/").slice(0, 2).join("/") : name!.split("/")[0]).filter(name => !name!.startsWith(".") && !name!.startsWith("node:") && !builtins.has(name!))));
+  const packages = Array.from(new Set(imports.map(name => name!.startsWith("@") ? name!.split("/").slice(0, 2).join("/") : name!.split("/")[0]).filter(name => !name!.startsWith(".") && !name!.startsWith("@/") && !name!.startsWith("@shared/") && !name!.startsWith("@client/") && !name!.startsWith("@server/") && !name!.startsWith("node:") && !builtins.has(name!))));
   let declared: string[] = [];
   try {
     const parsed = input.manifest ? JSON.parse(input.manifest) : {};
@@ -53,8 +53,8 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
   tasks.push(task("caller-impact", "Map callers and consumers",
     exportedNames.length
       ? callers.length
-        ? "Potential in-repository callers of exported helpers were found in: " + callers.join(", ") + ". Review every call site and public API consumer before approving a change."
-        : "Exported helpers were identified (" + exportedNames.join(", ") + "), but no additional caller source was supplied to the compiler. Repository-wide caller coverage is incomplete."
+        ? "Potential in-repository callers of exported helpers were found in the inspected baseline scope: " + callers.join(", ") + ". Review every call site and public API consumer before approving a change."
+        : "Exported helpers were identified (" + exportedNames.join(", ") + "), but no call sites were found in the supplied source context. External/public consumers still require review."
       : "No exported helper was identified. Trace call sites, wrappers, and runtime consumers manually.",
     "required", false));
 
