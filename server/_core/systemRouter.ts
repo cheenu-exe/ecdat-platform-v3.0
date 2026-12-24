@@ -1,3 +1,5 @@
+import { getDb } from "../db";
+import { ecdatScans } from "../../drizzle/schema";
 import { z } from "zod";
 import { notifyOwner } from "./notification";
 import { adminProcedure, publicProcedure, router } from "./trpc";
@@ -9,9 +11,17 @@ export const systemRouter = router({
         timestamp: z.number().min(0, "timestamp cannot be negative"),
       })
     )
-    .query(() => ({
-      ok: true,
-    })),
+    .query(async () => {
+      try {
+        const db = await getDb();
+        if (!db) return { ok: false };
+        // A successful empty read is healthy. Never include scan data in the response.
+        await db.select({ scanKey: ecdatScans.scanKey }).from(ecdatScans).limit(1);
+        return { ok: true };
+      } catch {
+        return { ok: false };
+      }
+    }),
 
   notifyOwner: adminProcedure
     .input(
