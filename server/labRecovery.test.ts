@@ -1,4 +1,4 @@
-import {reviewReason} from "../shared/labEligibility";
+import {configurationReview,reviewReason} from "../shared/labEligibility";
 import { expect, test, vi } from "vitest";
 import type { LabRecord } from "../shared/remediationEngine";
 import { invokeGeminiAnalyst } from "./_core/gemini";
@@ -82,4 +82,13 @@ test("repository configuration is reviewable without being classified as a demo"
  const source={assetName:"src/main.go",assetType:"Source file",quantumVulnerable:true};
  expect(reviewReason(false,source,sha)).toBeNull();
  expect(reviewReason(false,source)).toMatch(/revision/);
+});
+
+test("only pinned repository NGINX findings can create configuration jobs",()=>{
+ const f={findingKey:"repo-config-weak-cipher-123",assetName:"nginx.conf"};
+ const rev="a".repeat(40);
+ expect(configurationReview(false,f,rev)).toBe(true);
+ expect(configurationReview(true,f,rev)).toBe(false);
+ expect(configurationReview(false,f)).toBe(false);
+ expect(configurationReview(false,{...f,assetName:"../nginx.conf"},rev)).toBe(false);
 });
