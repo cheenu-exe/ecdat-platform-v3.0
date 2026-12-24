@@ -35,9 +35,9 @@ async function generateLabJson(model:string,key:string,system:string,messages:Co
   try {
     response=await fetcher("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
       method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
-      redirect:"error",signal:AbortSignal.timeout(35000),body:JSON.stringify(request)
+      redirect:"error",signal:AbortSignal.timeout(allowDiscovery?45000:95000),body:JSON.stringify(request)
     });
-  } catch { throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Gemini generation timed out or could not connect. Retry later."}); }
+  } catch(error) { throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:error instanceof Error && error.name==="TimeoutError" ? "Gemini generation timed out. Retry later." : "Gemini connection failed before a response arrived."}); }
   if(!response.ok){
     const status=response.status;
     if(status===404 && allowDiscovery) {
@@ -74,6 +74,8 @@ async function availableFlashModel(model:string,key:string,fetcher:typeof fetch)
     const names:string[]=models.filter(m=>m?.supportedGenerationMethods?.includes("generateContent"))
       .map(m=>String(m.name).replace(/^models\//,""))
       .filter(name=>name!==model && /^gemini-(?:\d+(?:\.\d+)?-)?flash(?:-lite)?(?:-latest)?$/.test(name));
+    const lite=names.filter(name=>name.includes("flash-lite")).sort((a,b)=>b.localeCompare(a,"en",{numeric:true}));
+    if(lite.length) return lite[0];
     return names.includes("gemini-flash-latest")?"gemini-flash-latest":names.sort((a,b)=>b.localeCompare(a,"en",{numeric:true}))[0];
   }catch{return;}
 }
