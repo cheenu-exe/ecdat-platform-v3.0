@@ -42,7 +42,7 @@ export async function prepareProposal(
   }
   if(options.manual){
     const manual=manualProposalSchema.parse(options.manual);
-    if(blocked && (manual.designNotes?.trim().length ?? 0) < 80) throw new LabFailure("Protocol design required","Document at least 80 characters covering both endpoints, negotiation/versioning, compatibility, and rollback before submitting a manual proposal.");
+    if(blocked && (manual.designNotes?.trim().length ?? 0) < 80) throw new LabFailure("Protocol design required","Document at least 80 characters explaining how the blocked dependency, caller, or protocol requirements will be addressed, including compatibility and rollback where applicable.");
     try {
       state.patch=parseLabPatch(JSON.stringify({before:manual.before,after:manual.after,rationale:manual.rationale,caveats:"Manually authored proposal. Review alignment with the approved migration strategy, all consumers, security controls and compatibility. Build, test and rescan evidence is still required."+(manual.designNotes?" Protocol design notes: "+manual.designNotes:"")}),state.targetPath,state.source);
     } catch { throw new LabFailure("Manual proposal","Use one exact, unique existing source fragment and a non-empty, different replacement. No other source file can be edited."); }
