@@ -44,7 +44,7 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
     packages.length
       ? "Imports observed: " + packages.join(", ") + (unresolved.length ? ". Not declared in the captured root manifest: " + unresolved.join(", ") : ". Confirm versions, provider capabilities, and transitive dependencies.")
       : "No external provider import was identified in the selected source. Confirm whether the runtime obtains cryptographic services through another module or platform API.",
-    unresolved.length ? "blocked" : "required", unresolved.length > 0));
+    input.manifest && unresolved.length ? "blocked" : "required", Boolean(input.manifest && unresolved.length > 0)));
 
   const exportedNames = Array.from(source.matchAll(/\b(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|\bexport\s+(?:const|let|var|class)\s+([A-Za-z_$][\w$]*)/g))
     .map(match => match[1] ?? match[2]).filter(Boolean);
