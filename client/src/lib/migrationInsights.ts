@@ -28,6 +28,16 @@ export function priorityBand(priority: number): PriorityBand {
   return "P4";
 }
 
+// Recommendation priority is an ordering key and can exceed four.
+export function findingPriorityBand(level: string): PriorityBand {
+  switch (level.trim().toLowerCase()) {
+    case "critical": return "P1";
+    case "high": return "P2";
+    case "medium": return "P3";
+    default: return "P4";
+  }
+}
+
 export function effortWeeks(text: string) {
   const values = Array.from(text.matchAll(/\d+(?:\.\d+)?/g)).map(match => Number(match[0]));
   return values.length ? Math.max(...values) : 0;
@@ -72,7 +82,7 @@ export function buildMigrationCandidates({
       return [{
         finding,
         recommendation,
-        priorityBand: priorityBand(recommendation.priority),
+        priorityBand: findingPriorityBand(finding.riskLevel),
         urgency: urgencyScore(finding),
         effort,
         effortLabel: effortLabel(effort),
