@@ -11,7 +11,7 @@ export const manualProposalSchema=z.object({
   before:z.string().min(1).max(12000),
   after:z.string().min(1).max(18000),
   rationale:z.string().trim().min(1).max(2000),
-  designNotes:z.string().trim().max(4000).optional(),
+  designNotes:z.string().trim().max(1500).optional(),
 }).strict();
 export type ManualProposal=z.infer<typeof manualProposalSchema>;
 
@@ -44,7 +44,7 @@ export async function prepareProposal(
     const manual=manualProposalSchema.parse(options.manual);
     if(blocked && (manual.designNotes?.trim().length ?? 0) < 80) throw new LabFailure("Protocol design required","Document at least 80 characters covering both endpoints, negotiation/versioning, compatibility, and rollback before submitting a manual proposal.");
     try {
-      state.patch=parseLabPatch(JSON.stringify({before:manual.before,after:manual.after,rationale:manual.rationale+(manual.designNotes?"\n\nProtocol design notes: "+manual.designNotes:""),caveats:"Manually authored proposal. Review alignment with the approved migration strategy, all consumers, security controls and compatibility. Build, test and rescan evidence is still required."}),state.targetPath,state.source);
+      state.patch=parseLabPatch(JSON.stringify({before:manual.before,after:manual.after,rationale:manual.rationale,caveats:"Manually authored proposal. Review alignment with the approved migration strategy, all consumers, security controls and compatibility. Build, test and rescan evidence is still required."+(manual.designNotes?" Protocol design notes: "+manual.designNotes:"")}),state.targetPath,state.source);
     } catch { throw new LabFailure("Manual proposal","Use one exact, unique existing source fragment and a non-empty, different replacement. No other source file can be edited."); }
     state.patchSource="manual";
     return;
