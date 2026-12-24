@@ -57,6 +57,7 @@ async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manua
             manifest:state.manifest,
             strategy:state.strategy,
             relatedSources,
+            scopeIncomplete:state.baseline.incomplete,
           });
         }
       });break;
