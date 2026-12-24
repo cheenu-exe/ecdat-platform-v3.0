@@ -5,6 +5,7 @@ export type LabObservation = { findingKey: string; algorithm: string; path: stri
 export type LabScan = { files: string[]; findings: LabObservation[]; incomplete: boolean };
 export type LabPatch = { path: string; before: string; after: string; rationale: string; caveats: string };
 export type LabRecord = {
+  activity?: Array<{ stage: LabStage; at: string; result: "started" | "completed" | "failed"; approval?: "strategy" | "patch"; actor: number }>;
   repository: string; commit: string; targetPath: string; targetKey: string;
   stage: LabStage; baseline?: LabScan; source?: string; manifest?: string;
   strategy?: { target: string; rationale: string; validationGates: string[]; source: "pqc-guidance"; approved: boolean };
