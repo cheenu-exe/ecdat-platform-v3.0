@@ -123,7 +123,7 @@ export default function Graph() {
 
   return <div className="mx-auto max-w-[1620px]">
     <Breadcrumb section="Dependency graph" />
-    <EcdatHeader eyebrow="Dependency intelligence" title="Dependency graph" description="Scan-derived relationships · not runtime reachability or exploit evidence." />
+    <EcdatHeader eyebrow="Dependency intelligence" title="Dependency graph" description="Links are inferred from scan evidence. Runtime connections are unverified." />
 
     <div data-tour="graph-controls" className="ecdat-graph-toolbar mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-white/8 bg-[#091423] p-3">
       <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-[#06101c] px-3 py-2 text-xs text-slate-400">Application scope
