@@ -9,6 +9,7 @@ import {
   ecdatRecommendations,
   ecdatRelationships,
   ecdatScans,
+  users,
 } from "../drizzle/schema";
 import { getDb } from "./db";
 import { buildCycloneDxOrientedCbom, buildExecutiveHtml } from "./ecdatExport";
@@ -48,6 +49,11 @@ export async function createScenarioRun(userId: number, scenarioId: ScenarioId, 
   const rows = buildScenarioPersistenceRows(scenario, scanKey);
 
   await db.transaction(async tx => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id,userId)).for("update");
+    const [recent] = await tx.select({ id: ecdatScans.id }).from(ecdatScans)
+      .where(and(eq(ecdatScans.userId,userId), eq(ecdatScans.scenario, scenario.id),
+        eq(ecdatScans.repositoryUrl, scenario.repositoryPlaceholder), sql`${ecdatScans.createdAt} >= now() - interval '5 seconds'`)).limit(1);
+    if (recent) throw new TRPCError({code:"CONFLICT", message:"This assessment was just saved. Reopen it from Scan history."});
     await tx.insert(ecdatScans).values({
       scanKey,
       userId,
@@ -121,6 +127,11 @@ export async function createRepositoryStaticScan(
   const metrics = summarizeEvaluatedFindings(analysis.findings);
 
   await db.transaction(async tx => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id,userId)).for("update");
+    const [recent] = await tx.select({ id: ecdatScans.id }).from(ecdatScans)
+      .where(and(eq(ecdatScans.userId,userId), eq(ecdatScans.scenario, "repository-static"),
+        eq(ecdatScans.repositoryUrl, analysis.repository.canonicalUrl), sql`${ecdatScans.createdAt} >= now() - interval '5 seconds'`)).limit(1);
+    if (recent) throw new TRPCError({code:"CONFLICT", message:"This assessment was just saved. Reopen it from Scan history."});
     await tx.insert(ecdatScans).values({
       scanKey,
       userId,
