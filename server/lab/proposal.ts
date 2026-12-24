@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import type { LabRecord } from "../../shared/remediationEngine";
 import { deterministicPatch } from "../../shared/remediationRules";
-import { invokeGeminiAnalyst } from "../_core/gemini";
+import { invokeOpenRouterAnalyst } from "../_core/openrouter";
 import { LabFailure } from "./failure";
 import { parseLabPatch } from "./patchPolicy";
 
@@ -24,8 +24,8 @@ export function ruleForJob(state:LabRecord) {
 export async function prepareProposal(
   state:LabRecord,
   options:{manual?:ManualProposal;allowAI?:boolean}={},
-  ai:typeof invokeGeminiAnalyst=invokeGeminiAnalyst,
-  aiAvailable=Boolean(process.env.GEMINI_API_KEY?.trim()),
+  ai:typeof invokeOpenRouterAnalyst=invokeOpenRouterAnalyst,
+  aiAvailable=Boolean(process.env.OPENROUTER_API_KEY?.trim()),
 ) {
   const target=state.baseline?.findings.find(f=>f.findingKey===state.targetKey);
   if(!state.source || !target || !state.strategy?.approved) throw new LabFailure("Strategy","Approve the stored migration strategy before generating a proposal.");
