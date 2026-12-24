@@ -1,3 +1,4 @@
+import { invokeGeminiAnalyst } from "../_core/gemini";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -69,6 +70,15 @@ async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manua
   state.stage=stage;
 }
 export const labRouter=router({
+  checkGeneration:protectedProcedure.mutation(async({ctx})=>{
+    await dbRequired(ctx.user);
+    const output=await invokeGeminiAnalyst("This is a format check. Echo the supplied JSON object unchanged.",[
+      {role:"user",content:JSON.stringify({before:"alpha",after:"beta",rationale:"format check",caveats:"fixture"})}
+    ],fetch,true);
+    const result=JSON.parse(output);
+    if(result.before!=="alpha"||result.after!=="beta") throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"The response failed the format check."});
+    return {checkedAt:new Date().toISOString()};
+  }),
   status:protectedProcedure.query(async ({ctx})=>{
     const message=availability(ctx.user);
     if(message)return {enabled:false,message,aiAvailable:false};
