@@ -9,7 +9,7 @@ import { createRepositoryStaticScan, createScenarioRun, getExportPayload, getSca
 import { buildCryptoAnalystPrompt, parseCopilotReply } from "./ecdatCopilot";
 import { buildSeededPreviewExport } from "./ecdatPreviewExport";
 import { getSeededScenario, scenarioCatalog, scenarioIds } from "./ecdatSeed";
-import { invokeGeminiAnalyst } from "./_core/gemini";
+import { invokeOpenRouterAnalyst } from "./_core/openrouter";
 import { RepositoryScanError } from "./scanners/repositoryScanner";
 
 export const appRouter = router({
@@ -96,7 +96,7 @@ export const appRouter = router({
         const detail = await getScanDetail(ctx.user.id, input.scanKey);
         const findingKeys = detail.findings.map(finding => finding.findingKey);
         if (input.findingKey && !findingKeys.includes(input.findingKey)) throw new TRPCError({ code: "NOT_FOUND", message: "Finding not found in this assessment." });
-        const raw = await invokeGeminiAnalyst(buildCryptoAnalystPrompt(detail, input.findingKey), input.messages);
+        const raw = await invokeOpenRouterAnalyst(buildCryptoAnalystPrompt(detail, input.findingKey), input.messages);
         return parseCopilotReply(raw, findingKeys);
       }),
   }),
