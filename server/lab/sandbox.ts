@@ -76,6 +76,41 @@ export async function replayPatch(s: Sandbox, state: LabRecord) {
   return diff;
 }
 export async function validateCopy(s: Sandbox,state: LabRecord) {
+  state.buildOk=false;
+  state.testsOk=false;
+  state.dependencyOk=false;
+  if (/\.go$/i.test(state.targetPath)) {
+    await s.updateNetworkPolicy("deny-all");
+    const dir=state.targetPath.split("/").slice(0,-1).join("/");
+    const pkg=dir?"./"+dir:".";
+    const runGo=async(label:string,args:string[])=>{
+      const start=Date.now();
+      try {
+        const result=await s.runCommand("timeout",["30s","env","GOTOOLCHAIN=local","GOPROXY=off","GOWORK=off","CGO_ENABLED=0","go",...args]);
+        const output=(await result.stdout())+"\n"+(await result.stderr());
+        state.commands.push({label,exitCode:result.exitCode,output:output.slice(-8000),milliseconds:Date.now()-start});
+        return result.exitCode===0 ? output : null;
+      } catch {
+        state.commands.push({label,exitCode:null,output:"Offline Go command unavailable or timed out.",milliseconds:Date.now()-start});
+        return null;
+      }
+    };
+    if(await runGo("Go toolchain",["version"])===null) return;
+    state.dependencyOk=(await runGo("Go dependencies",["list","-mod=readonly","-deps",pkg]))!==null;
+    if(!state.dependencyOk) return;
+    state.buildOk=(await runGo("Go build",["build","-mod=readonly",pkg]))!==null;
+    if(!state.buildOk) return;
+    const results=await runGo("Go tests",["test","-json","-count=1","-mod=readonly",pkg]);
+    state.testsOk=!!results?.split("\n").some(line=>{
+      try { const e=JSON.parse(line); return e.Action==="pass" && !!e.Test; } catch {return false;}
+    });
+    if(results!==null&&!state.testsOk) state.commands.push({label:"Go test evidence",exitCode:null,output:"No passing test case was recorded.",milliseconds:0});
+    return;
+  }
+  if (!/\.[cm]?[jt]sx?$/i.test(state.targetPath)) {
+    state.commands.push({label:"Build preflight",exitCode:null,output:"No matching build runner for this language. External verification required.",milliseconds:0});
+    return;
+  }
   // No repository-controlled process runs with internet access. Installation
   // uses the public registry only, with scripts disabled and zero app secrets.
   const tree = await s.runCommand("git",["ls-tree","HEAD","package.json","package-lock.json",".npmrc"]);
