@@ -31,7 +31,7 @@ export async function prepareProposal(
 ) {
   const target=state.baseline?.findings.find(f=>f.findingKey===state.targetKey);
   if(!state.source || !target || !state.strategy?.approved) throw new LabFailure("Strategy","Approve the stored migration strategy before generating a proposal.");
-  state.migrationTasks=compileMigrationTasks({path:state.targetPath,source:state.source,manifest:state.manifest,strategy:state.strategy});
+  state.migrationTasks ??= compileMigrationTasks({path:state.targetPath,source:state.source,manifest:state.manifest,strategy:state.strategy});
   const blocked=hasBlockingMigrationTasks(state.migrationTasks);
   const rule=blocked ? null : ruleForJob(state);
   if(rule){
