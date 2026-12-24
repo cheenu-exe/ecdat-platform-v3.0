@@ -156,4 +156,4 @@ ECDAT is released under the [MIT License](LICENSE).
 - Repository scans pin an immutable commit when the GitHub API is available. Archive fallback is explicitly incomplete. Limits still apply.
 - Post-quantum readiness is a heuristic planning indicator, not an assurance or compliance score.
 - Remediation review does not modify source. It can save a separate repository rescan and show whether the same static pattern was detected. It does not certify resolution.
-- Configure the optional AI Analyst using the Vercel server-side `GEMINI_API_KEY` and optional `GEMINI_MODEL` variables. Missing configuration or provider failures are reported explicitly.
+- Configure the optional AI Analyst using the Vercel server-side `OPENROUTER_API_KEY` and optional `OPENROUTER_MODEL` variables. The default is `openrouter/free`. Requests require structured output and deny provider data collection. Missing configuration or provider failures are reported explicitly.
