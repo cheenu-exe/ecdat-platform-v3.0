@@ -151,6 +151,13 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
                 <div className="grid gap-3 xl:grid-cols-2"><div><p className="ecdat-label mb-2">Original fragment</p>{code(state.patch.before)}</div><div><p className="ecdat-label mb-2">Proposed replacement</p>{code(state.patch.after)}</div></div>
               </> : next==="recommend" ? <>
                 <div className="ecdat-proposal-status"><span className="ecdat-proposal-dot" data-match={ruleAvailable}/><div><strong>{ruleAvailable?"Deterministic rule matched":aiSelected?"AI proposal selected":"Review required"}</strong><p className="ecdat-label">{ruleAvailable?"Generate the migration candidate from the approved plan. No AI required.":"No automatic rule applies. Enter a reviewed replacement or opt in to AI assistance."}</p></div></div>
+                {state?.migrationTasks?.length ? <section className="rounded-md border p-3 space-y-3" aria-label="Compiled migration tasks">
+                  <div><h3 className="font-semibold">Compiled migration tasks</h3><p className="ecdat-label">Generated from the approved strategy and selected source. These checks are not proof of compatibility.</p></div>
+                  <ol className="space-y-2">{state.migrationTasks.map(task=><li key={task.id} className="rounded-md bg-muted/30 p-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{task.title}</strong><Badge variant={task.status==="blocked"?"destructive":"outline"}>{task.status==="blocked"?"Blocked":task.status==="complete"?"Complete":"Required"}{task.blocking?" · blocks automatic patch":""}</Badge></div>
+                    <p className="mt-1 text-sm text-muted-foreground">{task.detail}</p>
+                  </li>)}</ol>
+                </section> : null}
                 {selectedGoKey && <div className="rounded-md border p-3 text-sm space-y-2">
                   <strong>Go key interface requires review</strong>
                   <p>This function returns *ecdsa.PrivateKey. A hybrid signer requires a compatible key provider, callers and TLS certificate support. A single key substitution cannot implement the approved migration.</p>
