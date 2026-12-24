@@ -1,5 +1,5 @@
 import { configurationReview } from "../../shared/labEligibility";
-import { invokeGeminiAnalyst } from "../_core/gemini";
+import { invokeOpenRouterAnalyst } from "../_core/openrouter";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -77,7 +77,7 @@ async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manua
 export const labRouter=router({
   checkGeneration:protectedProcedure.mutation(async({ctx})=>{
     await dbRequired(ctx.user);
-    const output=await invokeGeminiAnalyst("This is a format check. Echo the supplied JSON object unchanged.",[
+    const output=await invokeOpenRouterAnalyst("This is a format check. Echo the supplied JSON object unchanged.",[
       {role:"user",content:JSON.stringify({before:"alpha",after:"beta",rationale:"format check",caveats:"fixture"})}
     ],fetch,true);
     const result=JSON.parse(output);
@@ -87,7 +87,7 @@ export const labRouter=router({
   status:protectedProcedure.query(async ({ctx})=>{
     const message=availability(ctx.user);
     if(message)return {enabled:false,message,aiAvailable:false};
-    try {const db=await dbRequired(ctx.user);await db.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).limit(1);return {enabled:true,message:null,aiAvailable:Boolean(process.env.GEMINI_API_KEY?.trim())};}
+    try {const db=await dbRequired(ctx.user);await db.select({id:ecdatLabJobs.id}).from(ecdatLabJobs).limit(1);return {enabled:true,message:null,aiAvailable:Boolean(process.env.OPENROUTER_API_KEY?.trim())};}
     catch{return {enabled:false,message:"Lab database unavailable. Apply the remediation lab migration in Supabase.",aiAvailable:false};}
   }),
   current:protectedProcedure.input(ref).query(async({ctx,input})=>{
