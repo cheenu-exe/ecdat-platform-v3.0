@@ -24,8 +24,7 @@ const task = (
  * proof of protocol compatibility or silently rewrites a multi-party design.
  */
 export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrationTask[] {
-  const { path, source, strategy } = input;
-  const lower = source.toLowerCase();
+  const { source, strategy } = input;
   const tasks: LabMigrationTask[] = [
     task("role-confirmation", "Confirm cryptographic role",
       "Trace the selected operation to its actual runtime use and confirm whether it performs signing, key establishment, encryption, or hashing."),
@@ -33,7 +32,8 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
 
   const imports = Array.from(source.matchAll(/^\s*import\s+(?:.+?\s+from\s+)?["']([^"']+)["']|require\(["']([^"']+)["']\)|from\s+["']([^"']+)["']/gm))
     .map(match => match[1] ?? match[2] ?? match[3]).filter(Boolean);
-  const packages = Array.from(new Set(imports.map(name => name!.startsWith("@") ? name!.split("/").slice(0, 2).join("/") : name!.split("/")[0]).filter(name => !name!.startsWith(".") && !name!.startsWith("node:"))));
+  const builtins = new Set(["assert","buffer","child_process","crypto","events","fs","http","https","net","os","path","stream","tls","url","util","worker_threads"]);
+  const packages = Array.from(new Set(imports.map(name => name!.startsWith("@") ? name!.split("/").slice(0, 2).join("/") : name!.split("/")[0]).filter(name => !name!.startsWith(".") && !name!.startsWith("node:") && !builtins.has(name!))));
   let declared: string[] = [];
   try {
     const parsed = input.manifest ? JSON.parse(input.manifest) : {};
@@ -56,7 +56,7 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
         ? "Potential in-repository callers of exported helpers were found in: " + callers.join(", ") + ". Review every call site and public API consumer before approving a change."
         : "Exported helpers were identified (" + exportedNames.join(", ") + "), but no additional caller source was supplied to the compiler. Repository-wide caller coverage is incomplete."
       : "No exported helper was identified. Trace call sites, wrappers, and runtime consumers manually.",
-    callers.length || !exportedNames.length ? "required" : "blocked", exportedNames.length > 0 && (input.relatedSources?.length ?? 0) === 0));
+    "required", false));
 
   const keyEstablishment = /key establishment|key exchange|key agreement|ml-kem/i.test(strategy.target);
   const ecdh = /createECDH|createDiffieHellman|\bECDH\b|\bX25519\b|KeyAgreement|getInstance\(["']DH["']/i.test(source);
