@@ -23,7 +23,7 @@ test("OpenRouter routes analyst and lab output with server credentials",async()=
         expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
         expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer fixture");
         const request=JSON.parse(String(init?.body));
-        expect(request.model).toBe("openrouter/free");
+        expect(request.models).toEqual(["openrouter/free"]);
         expect(request.response_format.json_schema.schema.required).toEqual(Object.keys(payload));
         return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(payload)}}]});
       },mode);
