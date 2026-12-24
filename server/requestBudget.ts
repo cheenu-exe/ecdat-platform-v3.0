@@ -1,5 +1,5 @@
 // Per-process burst protection. Durable lab execution quotas are enforced separately.
-const limits = new Map([["ecdat.scanRepository",6],["ecdat.runDemo",8],["ecdat.chat",15],["system.diagnostics",6],["system.notifyOwner",4]]);
+const limits = new Map([["ecdat.scanRepository",6],["ecdat.runDemo",8],["ecdat.chat",15],["system.diagnostics",6],["lab.checkGeneration",3],["system.notifyOwner",4]]);
 const windows = new Map<string,{until:number;count:number}>();
 export function withinBudget(user:number, path:string, now=Date.now()) {
   const limit=limits.get(path);
