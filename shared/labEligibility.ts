@@ -18,3 +18,8 @@ export function reviewReason(demo:boolean, finding:{assetType:string;assetName:s
   if (!revision || !/^[a-f0-9]{40}$/i.test(revision)) return "No pinned revision was recorded. Run a fresh repository assessment.";
   return null;
 }
+
+export function configurationReview(demo:boolean, finding:{assetName:string;findingKey:string}, revision?:string|null) {
+  return !demo && /^[a-f0-9]{40}$/i.test(revision??"") && safeLabPath(finding.assetName)
+    && /(^|\/)nginx\.conf$/i.test(finding.assetName) && finding.findingKey.startsWith("repo-config-weak-cipher-");
+}
