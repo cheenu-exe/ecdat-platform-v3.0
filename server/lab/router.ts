@@ -58,7 +58,11 @@ async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manua
       state.diff=await withSandbox(state,s=>replayPatch(s,state));break;
     case "build":
       state.commands=[];
-      await withSandbox(state,async s=>{await replayPatch(s,state);await validateCopy(s,state);});break;
+      await withSandbox(state,async s=>{await replayPatch(s,state);await validateCopy(s,state);});
+      if(!state.buildOk || !state.testsOk || !state.dependencyOk) {
+        throw new LabFailure("Build validation","Build, dependency or test evidence is missing. Review the command results. Retry only after resolving the reported problem.");
+      }
+      break;
     case "rescan":
       if(!state.baseline) throw new Error("Baseline required.");
       state.after=await withSandbox(state,async s=>{await replayPatch(s,state);return scanCopy(s,state,state.baseline);});break;
