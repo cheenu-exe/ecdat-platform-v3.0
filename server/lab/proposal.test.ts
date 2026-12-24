@@ -82,8 +82,8 @@ describe("API-key-free lab proposal path",()=>{
   });
   it("gives a manual path rather than requiring Gemini for unsupported rules",async()=>{
     const state=job('const key = createECDH("prime256v1");',"src/keys.ts"),ai=vi.fn();
-    await expect(prepareProposal(state,{},ai,false)).rejects.toThrow("manual proposal editor");
-    await expect(prepareProposal(state,{allowAI:true},ai,false)).rejects.toThrow("AI is optional");
+    await expect(prepareProposal(state,{},ai,false)).rejects.toThrow("Migration design required");
+    await expect(prepareProposal(state,{allowAI:true},ai,false)).rejects.toThrow("Migration design required");
     expect(ai).not.toHaveBeenCalled();
     expect(state.patch).toBeUndefined();
   });
