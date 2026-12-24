@@ -49,7 +49,7 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
 
   const exportedNames = Array.from(source.matchAll(/\b(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|\bexport\s+(?:const|let|var|class)\s+([A-Za-z_$][\w$]*)/g))
     .map(match => match[1] ?? match[2]).filter(Boolean);
-  const callers = (input.relatedSources ?? []).flatMap(file => exportedNames.some(name => new RegExp("\\b" + name!.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&") + "\\s*\\(").test(file.source))
+  const callers = (input.relatedSources ?? []).flatMap(file => exportedNames.some(name => new RegExp("\\b" + name! + "\\s*\\(").test(file.source))
     ? [file.path] : []);
   tasks.push(task("caller-impact", "Map callers and consumers",
     exportedNames.length
