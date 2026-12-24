@@ -59,7 +59,7 @@ export function urgencyScore(finding: Pick<SpatialFinding, "riskLevel" | "critic
   const criticality = criticalityWeight[finding.criticality.toLowerCase()] ?? 0;
   const dataLifetime = Math.min(3, Math.ceil(finding.dataLifetimeYears / 7));
   const migrationTime = Math.min(2, Math.ceil(finding.migrationMonths / 24));
-  const raw = risk + criticality + (finding.quantumVulnerable ? 2 : 0) + (finding.hndlExposure ? 2 : 0) + dataLifetime - migrationTime;
+  const raw = risk + criticality + (finding.quantumVulnerable ? 2 : 0) + (finding.hndlExposure ? 2 : 0) + dataLifetime + migrationTime;
   return Math.min(5, Math.max(1, Math.round(raw / 3)));
 }
 
@@ -89,7 +89,7 @@ export function buildMigrationCandidates({
         blast,
       }];
     })
-    .sort((left, right) => right.urgency - left.urgency || left.effort - right.effort || left.recommendation.priority - right.recommendation.priority);
+    .sort((left, right) => left.priorityBand.localeCompare(right.priorityBand) || right.urgency - left.urgency || left.effort - right.effort || left.recommendation.priority - right.recommendation.priority);
 }
 
 export function priorityCounts(candidates: MigrationCandidate[]) {
