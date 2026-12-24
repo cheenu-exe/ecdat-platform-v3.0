@@ -168,7 +168,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
                   {manualNeeded && !manualBefore && <Button variant="outline" disabled={busy} onClick={()=>setManualBefore(selectedGoKey)}>Load original function</Button>}
                 </div>}
                 {!ruleAvailable && status.data?.enabled && !status.data.aiAvailable && <p role="status" className="text-sm">Optional AI is off. An administrator can set OPENROUTER_API_KEY on the server. Manual review remains available.</p>}
-                {!ruleAvailable && status.data?.aiAvailable && <div className="space-y-2 text-sm">
+                {!ruleAvailable && !compilerBlocked && status.data?.aiAvailable && <div className="space-y-2 text-sm">
                   <Button variant="outline" disabled={busy||generation.isPending} onClick={()=>generation.mutate()}>{generation.isPending?"Checking generation…":"Test OpenRouter generation"}</Button>
                   <p>Uses one small format check. No repository data is sent.</p>
                   {generation.error && <p role="alert">{generation.error.message}</p>}
