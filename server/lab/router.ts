@@ -13,6 +13,7 @@ import { getScanDetail } from "../ecdat";
 import { parsePublicGitHubRepository } from "../scanners/repositoryScanner";
 import { allowedPatchPath } from "./patchPolicy";
 import { manualProposalSchema, prepareProposal, ruleForJob, type ManualProposal } from "./proposal";
+import { compileMigrationTasks } from "./compiler";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 import { LabFailure } from "./failure";
 import { LAB_DRAFT_LIMIT, LAB_EXECUTION_LIMIT, LAB_WINDOW_MS, recentExecutionAttempts, executionBudget, countsAsExecution } from "./quota";
@@ -45,6 +46,12 @@ async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manua
           const manifest=JSON.parse(await readSource(s,"package.json"));
           state.manifest=JSON.stringify({dependencies:manifest.dependencies,devDependencies:manifest.devDependencies,engines:manifest.engines}).slice(0,5000);
         }
+        if (state.strategy) state.migrationTasks=compileMigrationTasks({
+          path:state.targetPath,
+          source:state.source,
+          manifest:state.manifest,
+          strategy:state.strategy,
+        });
       });break;
     case "plan":
       if (!state.baseline || !state.strategy) throw new LabFailure("Strategy", "A reproduced baseline and a saved Migration Planner strategy are required.");
