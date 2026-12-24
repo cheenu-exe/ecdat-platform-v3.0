@@ -1,4 +1,4 @@
-import { reviewReason } from "@shared/labEligibility";
+import { reviewReason, configurationReview } from "@shared/labEligibility";
 import { downloadText } from "@/lib/ecdatUi";
 import { LabVerificationEvidence } from "@/components/LabVerificationEvidence";
 import { ApprovalCheckbox } from "@/components/ApprovalCheckbox";
@@ -38,10 +38,11 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
   const ref={scanKey:workspace.scanKey!,findingKey:finding.findingKey};
   const revision=workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value;
   const reason=reviewReason(workspace.isDemo,finding,revision);
-  const status=trpc.lab.status.useQuery(undefined,{enabled:!reason});
+  const config=configurationReview(workspace.isDemo,finding,revision);
+  const status=trpc.lab.status.useQuery(undefined,{enabled:!reason||config});
   const generation=trpc.lab.checkGeneration.useMutation();
   const utils=trpc.useUtils();
-  const current=trpc.lab.current.useQuery(ref,{enabled:!reason && status.data?.enabled===true,refetchInterval:q=>q.state.data?.busy?2500:false});
+  const current=trpc.lab.current.useQuery(ref,{enabled:(!reason||config) && status.data?.enabled===true,refetchInterval:q=>q.state.data?.busy?2500:false});
   const [consent,setConsent]=useState(false);
   const [approve,setApprove]=useState(false);
   const [approvePlan,setApprovePlan]=useState(false);
@@ -71,21 +72,39 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
   const oldProposalError=next==="recommend" && (state?.errorStep==="No deterministic match" || state?.errorStep==="AI unavailable" || state?.error==="No valid single-file proposal was generated. Check the source and Gemini configuration.");
   const active=view??next??state?.stage??"select";
   const busy=Boolean(start.isPending||advance.isPending||job?.busy||markPlanned.isPending);
-  const supported=!reason;
+  const supported=!reason||config;
+  const [showConsent,setShowConsent]=useState(false);
+  const createControls=!job && supported && <div className="space-y-3">
+    <ApprovalCheckbox title="Authorize isolated processing" detail="The job is saved first. Running the sandbox requires In Progress status. No upstream writes." checked={consent} onChange={setConsent} disabled={busy}/>
+    {status.isLoading || current.isLoading ? <p role="status">Checking saved jobs…</p> :
+      status.isError || current.isError ? <Button onClick={()=>void (status.isError?status.refetch():current.refetch())}>Retry job check</Button> :
+      !status.data?.enabled ? <p role="alert">{status.data?.message || "Lab service unavailable"}</p> :
+      <Button disabled={busy} onClick={()=>{if(!consent){setShowConsent(true);return;}start.mutate({...ref,consent:true});}}>{start.isPending?"Saving job…":"Create lab job"} <ArrowRight/></Button>}
+    {showConsent&&!consent&&<p role="alert">Select Authorize isolated processing before creating the job.</p>}
+  </div>;
   const code=(text:string)=> <pre className="max-h-[440px] overflow-auto whitespace-pre-wrap break-all rounded-md border bg-black/20 p-3 text-xs font-mono">{text}</pre>;
   const summary=(label:string,value:string|number)=><div className="min-w-0"><p className="ecdat-label">{label}</p><p className="break-words text-sm font-medium">{value}</p></div>;
   if(reason) {
     const statusLabel=markPlanned.data?.find(p=>p.findingKey===finding.findingKey)?.status ?? planner?.status ?? "Discovered";
     const plan=workspace.detail.data?.migrationStrategies.find(p=>p.findingKey===finding.findingKey);
-    const report={...ref,origin:workspace.isDemo?"demo":"repository",repository:workspace.detail.data?.scan.repositoryUrl,revision,finding,plan,status:statusLabel,execution:"Not run",reason};
+    const report={...ref,origin:workspace.isDemo?"demo":"repository",repository:workspace.detail.data?.scan.repositoryUrl,revision,finding,plan,status:statusLabel,jobId:job?.id,verifiedBlob:state?.verifiedBlob,execution:state?.verifiedBlob?"Pinned file verified only":"Not run",reason};
     return <div className="space-y-4 pb-12">
-      <div className="ecdat-page-actions"><EcdatHeader eyebrow="Remediation" title="Finding review" description={finding.algorithm}/>
+      <div className="ecdat-page-actions"><EcdatHeader eyebrow="Remediation" title={config?"Configuration lab":"Finding review"} description={finding.algorithm}/>
         <Button asChild variant="outline"><Link href={"/remediation-queue/"+ref.scanKey}>Back to queue</Link></Button>
         <Button variant="outline" onClick={()=>downloadText("ecdat-review-"+finding.findingKey+".json",JSON.stringify(report,null,2),"application/json")}><Download/>Export evidence</Button></div>
       <section className="ecdat-panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
         {summary("Source",finding.assetName)}{summary("Risk",finding.riskLevel)}{summary("Assessment",workspace.isDemo?"Demonstration":"Repository scan")}{summary("Planner",statusLabel)}
       </section>
       <section className="ecdat-panel space-y-4 p-5">
+        {config && <div className="space-y-3">
+          <h2 className="font-semibold">{job?"Saved configuration job":"Create a configuration review job"}</h2>
+          {createControls}
+          {job && <p className="break-all text-sm">Job {job.id}</p>}
+          {job && !plannerReady && <p role="status">Mark this finding in progress to run the isolated file check.</p>}
+          {job && plannerReady && !state?.verifiedBlob && <Button disabled={busy} onClick={()=>advance.mutate({jobId:job.id,stage:"clone"})}>{busy?"Checking…":"Verify pinned configuration"}</Button>}
+          {state?.verifiedBlob && <p className="break-all" role="status">File identity verified · {state.verifiedBlob}. Configuration review remains open.</p>}
+          {(start.error||advance.error||state?.error)&&<p role="alert">{start.error?.message||advance.error?.message||state?.error}</p>}
+        </div>}
         <h2 className="font-semibold">Manual review required</h2>
         <p className="text-sm">{reason}</p>
         {summary("Location",finding.sourceLocation)}
@@ -120,8 +139,8 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
         <section className="ecdat-panel">
           <div className="ecdat-panel-heading"><h2>{sections.find(s=>s[0]===active)?.[1]}</h2><span className="ecdat-label">{job&&labStages.indexOf(active)<=done?"Completed":active===next||active==="select"?"Ready":"Pending"}</span></div>
           <div className="space-y-4 p-4">
-            {(active==="select"||active===next)&&!plannerReady&&<div className="rounded-md border p-3 space-y-2"><p className="text-sm">Migration Planner status must be In Progress.</p><Button variant="outline" disabled={busy||!supported} onClick={()=>markPlanned.mutate({...ref,clear:false,status:"In Progress"})}>Mark in progress</Button>{markPlanned.error&&<p className="ecdat-warning">{markPlanned.error.message}</p>}</div>}
-            {active==="select"&&<><div className="grid gap-3 sm:grid-cols-2">{<DetailDisclosure label="Source evidence">{finding.evidence}</DetailDisclosure>}{summary("Location",finding.sourceLocation)}{summary("Repository",workspace.detail.data?.scan.repositoryUrl??"Not available")}{summary("Revision",workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value??"Not recorded")}</div>{!job&&<ApprovalCheckbox title="Authorize isolated processing" detail="Public project only. No upstream changes; AI fallback requires separate consent." checked={consent} onChange={setConsent} disabled={busy}/>}{!job&&<Button disabled={!supported||!consent||!plannerReady||!status.data?.enabled||current.isLoading||busy||current.isError} onClick={()=>start.mutate({...ref,consent:true})}>Create lab job <ArrowRight/></Button>}</>}
+            {(active==="select"||active===next)&&!plannerReady&&<div className="rounded-md border p-3 space-y-2"><p className="text-sm">You can save a job now. Mark it in progress before running the sandbox.</p><Button variant="outline" disabled={busy||!supported} onClick={()=>markPlanned.mutate({...ref,clear:false,status:"In Progress"})}>Mark in progress</Button>{markPlanned.error&&<p className="ecdat-warning">{markPlanned.error.message}</p>}</div>}
+            {active==="select"&&<><div className="grid gap-3 sm:grid-cols-2">{<DetailDisclosure label="Source evidence">{finding.evidence}</DetailDisclosure>}{summary("Location",finding.sourceLocation)}{summary("Repository",workspace.detail.data?.scan.repositoryUrl??"Not available")}{summary("Revision",workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value??"Not recorded")}</div>{createControls}</>}
             {active==="clone"&&<><p className="text-sm">Fetch pinned commit → verify identity → capture baseline. No project execution.</p>{state&&<div className="grid gap-3 sm:grid-cols-2">{summary("Repository",state.repository)}{summary("Pinned revision",state.commit)}</div>}{state?.baseline&&<><div className="grid gap-3 sm:grid-cols-3">{summary("Pinned commit",state.commit)}{summary("Files inspected",state.baseline.files.length)}{summary("Detected findings",state.baseline.findings.length)}</div>{state.baseline.incomplete&&<p className="ecdat-warning">Baseline is incomplete; a definitive risk reduction cannot be established.</p>}{state.manifest&&<><p className="ecdat-label">Declared dependencies</p>{code(state.manifest)}</>}<p className="ecdat-label">Selected source</p>{code(state.source??"")}</>}</>}
             {active==="plan"&&<><p className="text-sm">Review the planner strategy before generating a patch.</p>{planTarget&&<><div className="rounded-lg border border-white/10 bg-white/[0.025] p-3"><p className="ecdat-label">Recommended migration strategy</p><p className="mt-1 text-base font-semibold">{planTarget}</p><DetailDisclosure label="Strategy rationale">{state?.strategy?.rationale??"Review the saved PQC Guidance candidate and compatibility requirements."}</DetailDisclosure></div><p className="ecdat-label">Required validation gates</p><ul className="list-disc space-y-1 pl-5 text-sm">{(state?.strategy?.validationGates??["Confirm actual crypto role and protocol compatibility"]).map(gate=><li key={gate}>{gate}</li>)}</ul>{!state?.strategy?.approved&&<ApprovalCheckbox title="Approve this migration strategy" detail="Authorizes a proposal only, not source changes." checked={approvePlan} onChange={setApprovePlan} disabled={busy}/>}{state?.strategy?.approved&&<p className="text-sm text-emerald-300">Strategy approved · separate patch approval required.</p>}</>}</>}
             {active==="recommend"&&<>
