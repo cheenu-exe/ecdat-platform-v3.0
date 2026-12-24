@@ -1,7 +1,7 @@
 import {configurationReview,reviewReason} from "../shared/labEligibility";
 import { expect, test, vi } from "vitest";
 import type { LabRecord } from "../shared/remediationEngine";
-import { invokeGeminiAnalyst } from "./_core/gemini";
+import { invokeOpenRouterAnalyst } from "./_core/openrouter";
 import { prepareProposal } from "./lab/proposal";
 import { validateCopy } from "./lab/sandbox";
 vi.mock("@vercel/sandbox",()=>({Sandbox:{}}));
@@ -13,19 +13,28 @@ function job():LabRecord {
     strategy:{target:"review",source:"pqc-guidance",approved:true,rationale:"test",validationGates:[]}};
 }
 const patch={before:"old",after:"new",rationale:"fixture",caveats:"review"};
-test("native generation accepts complete JSON and sanitizes provider errors",async()=>{
-  vi.stubEnv("GEMINI_API_KEY","fixture");
-  vi.stubEnv("GEMINI_MODEL","gemini-fixture");
+test("OpenRouter routes analyst and lab output with server credentials",async()=>{
+  vi.stubEnv("OPENROUTER_API_KEY","fixture");
+  vi.stubEnv("OPENROUTER_MODEL","");
   try {
-    const run=(response:Response)=>invokeGeminiAnalyst("fixture",[{role:"user",content:"fixture"}],async()=>response,true);
-    const output=await run(Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify(patch)}]}}]}));
-    expect(JSON.parse(output)).toEqual(patch);
-    for(const status of [400,403,404,429,503]){
-      const message=await run(new Response("sensitive text",{status})).catch((e:Error)=>e.message);
-      expect(message).toContain(String(status));
-      expect(message).not.toContain("sensitive text");
+    for(const mode of [true,false]){
+      const payload=mode?patch:{content:"answer",focusFindingKey:null};
+      const result=await invokeOpenRouterAnalyst("test",[{role:"user",content:"test"}],async(url,init)=>{
+        expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
+        expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer fixture");
+        const request=JSON.parse(String(init?.body));
+        expect(request.model).toBe("openrouter/free");
+        expect(request.response_format.json_schema.schema.required).toEqual(Object.keys(payload));
+        return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(payload)}}]});
+      },mode);
+      expect(JSON.parse(result)).toEqual(payload);
     }
-    await expect(run(Response.json({candidates:[{finishReason:"MAX_TOKENS"}]}))).rejects.toThrow(/truncated/);
+    for(const status of [401,402,404,429,503]){
+      await expect(invokeOpenRouterAnalyst("test",[],async()=>new Response("private",{status}),true)).rejects.toThrow("OpenRouter "+status);
+    }
+    await expect(invokeOpenRouterAnalyst("test",[],async()=>Response.json({choices:[{finish_reason:"length"}]}),true)).rejects.toThrow(/truncated/);
+    vi.stubEnv("OPENROUTER_API_KEY","");
+    await expect(invokeOpenRouterAnalyst("test",[])).rejects.toThrow(/OPENROUTER_API_KEY/);
   }finally{vi.unstubAllEnvs();}
 });
 test("no AI without consent, manual proposals work without credentials",async()=>{
@@ -53,25 +62,6 @@ test("Go requires passing tests in the selected package and does not invoke npm"
     expect(state.testsOk).toBe(passing);
     expect(sandbox.updateNetworkPolicy).toHaveBeenCalledWith("deny-all");
   }
-});
-
-test("unavailable model uses one listed Flash generation model",async()=>{
-  vi.stubEnv("GEMINI_API_KEY","fixture");
-  vi.stubEnv("GEMINI_MODEL","gemini-fixture");
-  try {
-    const urls:string[]=[];
-    const value=await invokeGeminiAnalyst("fixture",[{role:"user",content:"fixture"}],async url=>{
-      urls.push(String(url));
-      if(urls.length===1)return new Response("",{status:404});
-      if(urls.length===2)return Response.json({models:[
-        {name:"models/gemini-9-flash",supportedGenerationMethods:["embedContent"]},
-        {name:"models/gemini-flash-latest",supportedGenerationMethods:["generateContent"]}]});
-      return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify(patch)}]}}]});
-    },true);
-    expect(urls).toHaveLength(3);
-    expect(urls[2]).toMatch(/gemini-flash-latest:generateContent$/);
-    expect(JSON.parse(value)).toEqual(patch);
-  }finally{vi.unstubAllEnvs();}
 });
 
 test("repository configuration is reviewable without being classified as a demo",()=>{
