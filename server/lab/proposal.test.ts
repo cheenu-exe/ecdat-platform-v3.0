@@ -74,7 +74,7 @@ describe("API-key-free lab proposal path",()=>{
     const state=job('const key = createECDH("prime256v1");',"src/keys.ts");
     const ai=vi.fn();
     expect(ruleForJob(state)).toBeNull();
-    await prepareProposal(state,{manual:{before:'createECDH("prime256v1")',after:"createReviewedKeyAgreement()",rationale:"Operator-reviewed migration prototype"}},ai,false);
+    await prepareProposal(state,{manual:{before:'createECDH("prime256v1")',after:"createReviewedKeyAgreement()",rationale:"Operator-reviewed migration prototype",designNotes:"Both endpoints will negotiate a versioned hybrid key agreement. The design validates KDF and transcript handling, provider support, compatibility fallback, and rollback before deployment."}},ai,false);
     expect(state.patchSource).toBe("manual");
     expect(state.patch?.path).toBe(state.targetPath);
     expect(state.approved).toBeUndefined();
@@ -82,14 +82,14 @@ describe("API-key-free lab proposal path",()=>{
   });
   it("gives a manual path rather than requiring Gemini for unsupported rules",async()=>{
     const state=job('const key = createECDH("prime256v1");',"src/keys.ts"),ai=vi.fn();
-    await expect(prepareProposal(state,{},ai,false)).rejects.toThrow("manual proposal editor");
-    await expect(prepareProposal(state,{allowAI:true},ai,false)).rejects.toThrow("AI is optional");
+    await expect(prepareProposal(state,{},ai,false)).rejects.toThrow("Migration design required");
+    await expect(prepareProposal(state,{allowAI:true},ai,false)).rejects.toThrow("Migration design required");
     expect(ai).not.toHaveBeenCalled();
     expect(state.patch).toBeUndefined();
   });
   it("rejects invalid manual fragments and unapproved plans",async()=>{
     const state=job('const key = createECDH("prime256v1");',"src/keys.ts");
-    const manual={before:"not present",after:"x",rationale:"Review"};
+    const manual={before:"not present",after:"x",rationale:"Review",designNotes:"Both endpoints will negotiate a versioned hybrid key agreement with provider compatibility, transcript handling, and rollback."};
     await expect(prepareProposal(state,{manual},vi.fn(),false)).rejects.toThrow("unique existing");
     state.strategy!.approved=false;
     await expect(prepareProposal(state,{manual},vi.fn(),false)).rejects.toThrow("Approve the stored");

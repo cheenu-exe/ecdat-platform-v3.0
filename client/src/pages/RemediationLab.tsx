@@ -50,6 +50,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
   const [manualBefore,setManualBefore]=useState("");
   const [manualAfter,setManualAfter]=useState("");
   const [manualRationale,setManualRationale]=useState("");
+  const [manualDesignNotes,setManualDesignNotes]=useState("");
   const planner=workspace.detail.data?.migrationPlan.find(p=>p.findingKey===finding.findingKey);
   const plannerReady=planner?.status==="In Progress";
   const markPlanned=trpc.ecdat.updateMigrationPlan.useMutation({onSuccess:(plan)=>{utils.ecdat.detail.setData({scanKey:ref.scanKey},old=>old?{...old,migrationPlan:plan}:old);}});
@@ -63,12 +64,13 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
   const done=labStages.indexOf(state?.stage??"select");
   const next=state?nextLabStage(state.stage):undefined;
   const ruleAvailable=job?.deterministicAvailable===true;
-  const aiSelected=!ruleAvailable && allowAI && status.data?.aiAvailable===true;
+  const compilerBlocked=state?.migrationTasks?.some(task=>task.blocking&&task.status==="blocked")===true;
+  const aiSelected=!ruleAvailable && !compilerBlocked && allowAI && status.data?.aiAvailable===true;
   const goKey=state?.targetPath.endsWith(".go") && finding.algorithm.toLowerCase().includes("ecdsa")
     ? state.source?.match(/^func [A-Za-z0-9_]+\([^\n]*\)\s*\(\*ecdsa\.PrivateKey,\s*error\)\s*\{\s*return ecdsa\.GenerateKey\([^\n]+\)\s*\}/gm) : undefined;
   const selectedGoKey=goKey?.length===1?goKey[0]:undefined;
-  const manualValid=Boolean(manualBefore.trim() && manualAfter.trim() && manualRationale.trim() && manualBefore!==manualAfter && state?.source?.includes(manualBefore) && state.source.indexOf(manualBefore)===state.source.lastIndexOf(manualBefore));
-  const manualNeeded=next==="recommend" && !ruleAvailable && !aiSelected;
+  const manualValid=Boolean(manualBefore.trim() && manualAfter.trim() && manualRationale.trim() && (!compilerBlocked || manualDesignNotes.trim().length>=80) && manualBefore!==manualAfter && state?.source?.includes(manualBefore) && state.source.indexOf(manualBefore)===state.source.lastIndexOf(manualBefore));
+  const manualNeeded=next==="recommend" && !ruleAvailable && (compilerBlocked || !aiSelected);
   const oldProposalError=next==="recommend" && (state?.errorStep==="No deterministic match" || state?.errorStep==="AI unavailable" || state?.error?.includes("Gemini") || state?.error?.includes("No valid single-file proposal was generated."));
   const active=view??next??state?.stage??"select";
   const busy=Boolean(start.isPending||advance.isPending||job?.busy||markPlanned.isPending);
@@ -151,6 +153,13 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
                 <div className="grid gap-3 xl:grid-cols-2"><div><p className="ecdat-label mb-2">Original fragment</p>{code(state.patch.before)}</div><div><p className="ecdat-label mb-2">Proposed replacement</p>{code(state.patch.after)}</div></div>
               </> : next==="recommend" ? <>
                 <div className="ecdat-proposal-status"><span className="ecdat-proposal-dot" data-match={ruleAvailable}/><div><strong>{ruleAvailable?"Deterministic rule matched":aiSelected?"AI proposal selected":"Review required"}</strong><p className="ecdat-label">{ruleAvailable?"Generate the migration candidate from the approved plan. No AI required.":"No automatic rule applies. Enter a reviewed replacement or opt in to AI assistance."}</p></div></div>
+                {state?.migrationTasks?.length ? <section className="rounded-md border p-3 space-y-3" aria-label="Compiled migration tasks">
+                  <div><h3 className="font-semibold">Compiled migration tasks</h3><p className="ecdat-label">Generated from the approved strategy and selected source. These checks are not proof of compatibility.</p></div>
+                  <ol className="space-y-2">{state.migrationTasks.map(task=><li key={task.id} className="rounded-md bg-muted/30 p-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{task.title}</strong><Badge variant={task.status==="blocked"?"destructive":"outline"}>{task.status==="blocked"?"Blocked":task.status==="complete"?"Complete":"Required"}{task.blocking?" · blocks automatic patch":""}</Badge></div>
+                    <p className="mt-1 text-sm text-muted-foreground">{task.detail}</p>
+                  </li>)}</ol>
+                </section> : null}
                 {selectedGoKey && <div className="rounded-md border p-3 text-sm space-y-2">
                   <strong>Go key interface requires review</strong>
                   <p>This function returns *ecdsa.PrivateKey. A hybrid signer requires a compatible key provider, callers and TLS certificate support. A single key substitution cannot implement the approved migration.</p>
@@ -159,13 +168,13 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
                   {manualNeeded && !manualBefore && <Button variant="outline" disabled={busy} onClick={()=>setManualBefore(selectedGoKey)}>Load original function</Button>}
                 </div>}
                 {!ruleAvailable && status.data?.enabled && !status.data.aiAvailable && <p role="status" className="text-sm">Optional AI is off. An administrator can set OPENROUTER_API_KEY on the server. Manual review remains available.</p>}
-                {!ruleAvailable && status.data?.aiAvailable && <div className="space-y-2 text-sm">
+                {!ruleAvailable && !compilerBlocked && status.data?.aiAvailable && <div className="space-y-2 text-sm">
                   <Button variant="outline" disabled={busy||generation.isPending} onClick={()=>generation.mutate()}>{generation.isPending?"Checking generation…":"Test OpenRouter generation"}</Button>
                   <p>Uses one small format check. No repository data is sent.</p>
                   {generation.error && <p role="alert">{generation.error.message}</p>}
                   {generation.data && <p role="status">Structured output verified at {new Date(generation.data.checkedAt).toLocaleTimeString()}. Proposal approval is separate.</p>}
                 </div>}
-                {!ruleAvailable && status.data?.aiAvailable && <ApprovalCheckbox title="Use optional AI fallback" detail="Selected public source and dependency metadata may be sent to OpenRouter and its selected model provider." checked={aiSelected} onChange={setAllowAI} disabled={busy}/>}
+                {!ruleAvailable && !compilerBlocked && status.data?.aiAvailable && <ApprovalCheckbox title="Use optional AI fallback" detail="Selected public source and dependency metadata may be sent to OpenRouter and its selected model provider." checked={aiSelected} onChange={setAllowAI} disabled={busy}/>}
                 {manualNeeded && <div className="space-y-3">
                   <DetailDisclosure label="Approved migration strategy">{state?.strategy?.target}<p className="mt-2">{state?.strategy?.rationale}</p></DetailDisclosure>
                   <DetailDisclosure label="Pinned source">{code(state?.source??"")}</DetailDisclosure>
@@ -174,6 +183,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
                     <label className="grid gap-1 text-sm font-medium">Replacement fragment<textarea className="ecdat-patch-editor" value={manualAfter} onChange={e=>setManualAfter(e.target.value)} maxLength={18000} rows={8} disabled={busy} placeholder="Write the reviewed replacement"/></label>
                   </div>
                   <label className="grid gap-1 text-sm font-medium">Why this change matches the strategy<textarea className="ecdat-patch-editor" value={manualRationale} onChange={e=>setManualRationale(e.target.value)} maxLength={2000} rows={2} disabled={busy} placeholder="Describe compatibility and migration intent"/></label>
+                  {compilerBlocked && <label className="grid gap-1 text-sm font-medium">Implementation design notes for blocked tasks (required)<textarea className="ecdat-patch-editor" value={manualDesignNotes} onChange={e=>setManualDesignNotes(e.target.value)} maxLength={1500} rows={5} disabled={busy} placeholder="Explain how the blocked dependency, caller, or protocol requirements will be addressed, including compatibility and rollback where applicable. At least 80 characters."/></label>}
                   <p className="ecdat-label">This creates a proposal only. Exact patch approval is required in the next stage.</p>
                 </div>}
               </> : <p className="ecdat-label">Complete strategy approval first.</p>}
@@ -182,7 +192,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
             {active==="build"&&<><p className="text-sm">Run real builds and tests offline. Unsupported projects remain unverified.</p>{state?.commands.map((c,i)=><div className="space-y-2 rounded-md border p-3" key={i}><div className="flex flex-wrap justify-between gap-2"><strong>{c.label}</strong><span className={c.exitCode===0?"text-emerald-500":"text-amber-500"}>{c.exitCode===null?"Not completed":c.exitCode===0?"Exit 0":"Exit "+c.exitCode} · {c.milliseconds} ms</span></div>{code(c.output)}</div>)}</>}
             {active==="rescan"&&<><p className="text-sm">Rescan the patched copy using the baseline file scope.</p>{state?.after&&<><div className="grid gap-3 sm:grid-cols-2">{summary("Files inspected",state.after.files.length)}{summary("Detected findings",state.after.findings.length)}</div>{state.after.findings.map(f=><p key={f.findingKey} className="text-sm border-b py-2">{f.algorithm} · {f.path} · {f.risk}</p>)}{!state.after.findings.length&&<p>No findings detected in the inspected scope.</p>}</>}</>}
             {active==="verify"&&(state&&job?<LabVerificationEvidence state={state} jobId={job.id}/>:<p className="ecdat-label">Complete the preceding stages to generate verification evidence.</p>)}
-            {job&&active===next&&<Button disabled={busy||status.data?.enabled!==true||(active==="recommend"&&manualNeeded&&!manualValid)||(active==="patch"&&!approve)||(active==="plan"&&(!approvePlan||!planTarget))||!plannerReady} onClick={()=>advance.mutate({jobId:job.id,stage:active,approve:active==="patch"?approve:active==="plan"?approvePlan:undefined,allowAI:active==="recommend"?aiSelected:undefined,manual:active==="recommend"&&manualNeeded?{before:manualBefore,after:manualAfter,rationale:manualRationale}:undefined,strategyTarget:active==="plan"?planTarget:undefined})}>{busy?<><Loader2 className="animate-spin"/> Running…</>:<>{active==="recommend"?(ruleAvailable?"Generate rule-based proposal":aiSelected?"Generate AI proposal":"Prepare manual proposal"):<>{state?.error?"Retry":"Run"} {sections.find(s=>s[0]===active)?.[1]}</>} <ArrowRight/></>}</Button>}
+            {job&&active===next&&<Button disabled={busy||status.data?.enabled!==true||(active==="recommend"&&manualNeeded&&!manualValid)||(active==="patch"&&!approve)||(active==="plan"&&(!approvePlan||!planTarget))||!plannerReady} onClick={()=>advance.mutate({jobId:job.id,stage:active,approve:active==="patch"?approve:active==="plan"?approvePlan:undefined,allowAI:active==="recommend"?aiSelected:undefined,manual:active==="recommend"&&manualNeeded?{before:manualBefore,after:manualAfter,rationale:manualRationale,designNotes:compilerBlocked?manualDesignNotes:undefined}:undefined,strategyTarget:active==="plan"?planTarget:undefined})}>{busy?<><Loader2 className="animate-spin"/> Running…</>:<>{active==="recommend"?(ruleAvailable?"Generate rule-based proposal":aiSelected?"Generate AI proposal":"Prepare manual proposal"):<>{state?.error?"Retry":"Run"} {sections.find(s=>s[0]===active)?.[1]}</>} <ArrowRight/></>}</Button>}
             {job&&labStages.indexOf(active)>done+1&&<p className="ecdat-label">Complete the preceding stage first.</p>}
             {((state?.error&&!oldProposalError)||start.error||advance.error)&&<div role="alert" className="ecdat-warning flex-col items-start gap-1">{!start.error&&!advance.error&&state?.errorStep&&<strong>Last attempt · {state.errorStep}</strong>}<span>{advance.error?.message||start.error?.message||state?.error}</span></div>}
           </div>
