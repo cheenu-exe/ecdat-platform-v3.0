@@ -78,6 +78,13 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
         <p className="ecdat-label p-2">Execution workflow</p>
         <div className="flex gap-1 overflow-auto lg:flex-col">{sections.map(([id,label,Icon],i)=><Button key={id} data-tour={"lab-"+id} data-tour-activate size="sm" variant={active===id?"default":"ghost"} className="justify-start gap-2 shrink-0" aria-current={active===id?"step":undefined} onClick={()=>setView(id)}><Icon className="h-4 w-4"/><span className="flex-1 text-left">{i+1}. {label}</span>{job&&i<=done&&<CheckCircle2 className="h-3.5 w-3.5 text-emerald-500"/>}</Button>)}</div>
         <p className="ecdat-label p-2">{job?done+1:0} / {labStages.length} completed</p>
+        {job && <div className="space-y-2 p-2 text-xs text-muted-foreground">
+          <p>Updated {new Date(job.updatedAt).toLocaleString()}</p>
+          {job.interrupted && <p role="alert">The previous action timed out. Review the last saved step before retrying.</p>}
+          {!!state?.activity?.length && <details><summary className="cursor-pointer">Activity history</summary>
+            <ol>{state.activity.map((event,i)=><li className="py-1" key={i}>{new Date(event.at).toLocaleString()} · {event.stage} {event.result}{event.approval && " · "+event.approval+" approved"}</li>)}</ol>
+          </details>}
+        </div>
       </nav>
       <main className="min-w-0 space-y-4">
         <section className="ecdat-panel">
