@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { DetailDisclosure } from "@/components/DetailDisclosure";
 import { PlanningAssumptions } from "@/components/PlanningAssumptions";
 import { useMemo, useState } from "react";
@@ -39,7 +40,7 @@ export default function PqcDashboard() {
     const comparison = typeof leftValue === "number" && typeof rightValue === "number" ? leftValue - rightValue : String(leftValue).localeCompare(String(rightValue));
     return sortDirection === "asc" ? comparison : -comparison;
   }), [candidates, sortDirection, sortKey]);
-  const reportModel = useMemo(() => buildReportEvidenceModel(workspace), [workspace]);
+  const reportModel = useMemo(() => buildReportEvidenceModel({ ...workspace, displayName: workspace.isDemo ? "[DEMO] " + workspace.displayName : workspace.displayName }), [workspace]);
   const savedExport = trpc.ecdat.export.useQuery({ scanKey: workspace.scanKey ?? "pending" }, { enabled: Boolean(workspace.scanKey) });
   const previewExport = trpc.ecdat.previewExport.useQuery({ scenario: defaultScenario }, { enabled: false });
   const payload = workspace.usingSavedScan ? savedExport.data : previewExport.data;
@@ -50,13 +51,16 @@ export default function PqcDashboard() {
   const exportAssessment = (kind: "json" | "html") => {
     if (generating || !payload) return;
     setGenerating(kind);
-    window.setTimeout(() => {
-      if (kind === "json") downloadText(workspace.usingSavedScan ? "ecdat-cbom.json" : "ecdat-preview-cbom.json", JSON.stringify(payload.cbom, null, 2), "application/json");
-      else downloadText("ecdat-pqc-executive-assessment.html", buildEvidenceReportHtml({ packageKey: "executive", model: reportModel, generatedAt: new Date() }), "text/html");
-      setGenerating(null);
-    }, 180);
+    try {
+      if (payload.cbom.components.length !== workspace.findings.length) throw new Error("Outdated export");
+      if (kind === "json") downloadText(workspace.isDemo ? "ecdat-demo-cbom.json" : workspace.usingSavedScan ? "ecdat-cbom.json" : "ecdat-preview-cbom.json", JSON.stringify(payload.cbom, null, 2), "application/json");
+      else downloadText(workspace.isDemo ? "ecdat-demo-pqc.html" : "ecdat-pqc-executive-assessment.html", buildEvidenceReportHtml({ packageKey: "executive", model: reportModel, generatedAt: new Date() }), "text/html");
+    } catch {
+      toast.error("Export failed. Refresh the assessment before retrying.");
+    } finally { setGenerating(null); }
   };
 
+  if (workspace.usingSavedScan && savedExport.isError) return <PqcState state="error" title="Export data unavailable" description="Retry loading the saved evidence." onRetry={() => void savedExport.refetch()} />;
   if (workspace.hasError) return <PqcState state="error" title="PQC readiness is unavailable" description="The active evidence context could not be resolved. Retry to restore the scan-backed dashboard." onRetry={() => void workspace.retry()} />;
   if (workspace.isLoading && !workspace.findings.length) return <PqcState state="loading" title="Preparing PQC readiness" description="Resolving active findings, generated migration actions, and sequencing evidence." />;
   if (!workspace.findings.length) return <PqcState state="empty" title="No PQC assessment yet" description="Run a scan from the Command Center to derive evidence-backed readiness, actions, and migration waves." />;
