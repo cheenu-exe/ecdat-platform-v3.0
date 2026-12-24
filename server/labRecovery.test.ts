@@ -53,3 +53,22 @@ test("Go requires passing tests in the selected package and does not invoke npm"
     expect(sandbox.updateNetworkPolicy).toHaveBeenCalledWith("deny-all");
   }
 });
+
+test("unavailable model uses one listed Flash generation model",async()=>{
+  vi.stubEnv("GEMINI_API_KEY","fixture");
+  vi.stubEnv("GEMINI_MODEL","gemini-fixture");
+  try {
+    const urls:string[]=[];
+    const value=await invokeGeminiAnalyst("fixture",[{role:"user",content:"fixture"}],async url=>{
+      urls.push(String(url));
+      if(urls.length===1)return new Response("",{status:404});
+      if(urls.length===2)return Response.json({models:[
+        {name:"models/gemini-9-flash",supportedGenerationMethods:["embedContent"]},
+        {name:"models/gemini-flash-latest",supportedGenerationMethods:["generateContent"]}]});
+      return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify(patch)}]}}]});
+    },true);
+    expect(urls).toHaveLength(3);
+    expect(urls[2]).toMatch(/gemini-flash-latest:generateContent$/);
+    expect(JSON.parse(value)).toEqual(patch);
+  }finally{vi.unstubAllEnvs();}
+});
