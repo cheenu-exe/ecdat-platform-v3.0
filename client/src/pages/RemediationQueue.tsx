@@ -1,3 +1,4 @@
+import { reviewReason } from "@shared/labEligibility";
 import { WorkspaceState } from "@/components/WorkspaceState";
 import { EcdatMark } from "@/components/EcdatLogo";
 import { useMemo, useState } from "react";
@@ -51,11 +52,12 @@ export default function RemediationQueue() {
 
     <section data-tour="queue-findings" className="space-y-3" aria-label="Ranked remediation findings">
       {queue.map((finding, index) => {
+        const review = reviewReason(workspace.isDemo, finding, workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value);
         const score = riskScoreFor(finding.riskLevel, finding.quantumVulnerable);
         return <article key={finding.findingKey} className="grid gap-4 rounded-3xl border border-white/[0.08] bg-[#081321] p-5 transition hover:border-cyan-200/20 md:grid-cols-[auto_1fr_auto] md:items-center">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.04] font-mono text-sm font-semibold text-slate-300">#{index + 1}</div>
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-xl font-semibold text-white">{finding.algorithm} <span className="text-slate-500">· {finding.cryptoRole}</span></h2><Badge variant="outline" className={riskTone[finding.riskLevel] || riskTone.Low}><ShieldAlert className="mr-1 h-3 w-3" />{finding.riskLevel}</Badge></div><p className="mt-2 text-sm text-slate-300">{finding.assetName} <span className="text-slate-600">·</span> {finding.sourceLocation}</p><div className="mt-2 flex flex-wrap gap-2 text-xs"><span className="ecdat-fact-chip">Data lifetime <strong>{finding.dataLifetimeYears}y</strong></span><span className="ecdat-fact-chip">Migration <strong>{Math.max(1, Math.ceil(finding.migrationMonths / 12))}y</strong></span><span className="ecdat-fact-chip">Heuristic priority <strong>{score}/100</strong></span><span className="ecdat-fact-chip">Scan relationships <strong>{workspace.relationships.length}</strong></span></div></div>
-          <Button onClick={() => navigate(remediationLabUrl(scanId, finding.findingKey))} className="bg-cyan-200 text-[#072033] hover:bg-cyan-100"><FlaskConical className="h-4 w-4" />Open Lab<ArrowRight className="h-4 w-4" /></Button>
+          <Button onClick={() => navigate(remediationLabUrl(scanId, finding.findingKey))} className="bg-cyan-200 text-[#072033] hover:bg-cyan-100"><FlaskConical className="h-4 w-4" />{review ? "Review finding" : "Open Lab"}<ArrowRight className="h-4 w-4" /></Button>
         </article>;
       })}
       {!queue.length ? <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-10 text-center"><p className="font-display text-xl text-slate-200">No findings match this filter.</p><p className="mt-2 text-sm text-slate-500">Enable a severity level to return it to the remediation queue.</p></div> : null}
