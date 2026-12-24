@@ -6,6 +6,7 @@ export type MigrationCompilerInput = {
   manifest?: string;
   strategy: { target: string; rationale: string; validationGates: string[] };
   relatedSources?: Array<{ path: string; source: string }>;
+  scopeIncomplete?: boolean;
 };
 
 const task = (
@@ -53,8 +54,8 @@ export function compileMigrationTasks(input: MigrationCompilerInput): LabMigrati
   tasks.push(task("caller-impact", "Map callers and consumers",
     exportedNames.length
       ? callers.length
-        ? "Potential in-repository callers of exported helpers were found in the inspected baseline scope: " + callers.join(", ") + ". Review every call site and public API consumer before approving a change."
-        : "Exported helpers were identified (" + exportedNames.join(", ") + "), but no call sites were found in the supplied source context. External/public consumers still require review."
+        ? "Potential in-repository callers of exported helpers were found in the inspected baseline scope: " + callers.join(", ") + ". Review every call site and public API consumer before approving a change." + (input.scopeIncomplete ? " The repository scan was incomplete; additional callers may exist." : "")
+        : "Exported helpers were identified (" + exportedNames.join(", ") + "), but no call sites were found in the supplied source context. External/public consumers still require review." + (input.scopeIncomplete ? " The repository scan was incomplete; this is not proof that no callers exist." : "")
       : "No exported helper was identified. Trace call sites, wrappers, and runtime consumers manually.",
     "required", false));
 
