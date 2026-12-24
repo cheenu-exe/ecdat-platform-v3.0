@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { DetailDisclosure } from "@/components/DetailDisclosure";
 import { useState, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -53,15 +54,18 @@ export default function Reports() {
   const download = (kind: DownloadKind) => {
     if (generating || !payload) return;
     setGenerating(kind);
-    window.setTimeout(() => {
+    try {
       if (kind === "cbom") {
         downloadText(usingPreview ? "ecdat-preview-cbom.json" : "ecdat-cbom.json", JSON.stringify(payload.cbom, null, 2), "application/json");
       } else {
         const html = buildEvidenceReportHtml({ packageKey: kind, model, generatedAt: new Date() });
         downloadText(`ecdat-${kind}-assessment.html`, html, "text/html");
       }
+    } catch {
+      toast.error("Report generation failed. Reload the assessment and retry.");
+    } finally {
       setGenerating(null);
-    }, 180);
+    }
   };
 
   const choosePackage = (key: ReportPackageKey) => {
