@@ -29,7 +29,7 @@ async function dbRequired(user:User) {
   if (!db) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Database unavailable."});
   return db;
 }
-const safeJob = (job:typeof ecdatLabJobs.$inferSelect) => ({id:job.id,busy:job.busy && Date.now()-job.updatedAt.getTime()<300_000,state:job.state,deterministicAvailable:Boolean(ruleForJob(job.state))});
+const safeJob = (job:typeof ecdatLabJobs.$inferSelect) => ({id:job.id,busy:job.busy && Date.now()-job.updatedAt.getTime()<300_000,updatedAt:job.updatedAt.toISOString(),interrupted:job.busy && Date.now()-job.updatedAt.getTime()>=300_000,state:job.state,deterministicAvailable:Boolean(ruleForJob(job.state))});
 async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manual?:ManualProposal) {
   switch(stage) {
     case "clone":
@@ -125,22 +125,25 @@ export const labRouter=router({
         if(budget.used>=LAB_EXECUTION_LIMIT)throw new TRPCError({code:"TOO_MANY_REQUESTS",message:"Execution allowance used ("+LAB_EXECUTION_LIMIT+" actions in a rolling 24 hours). Retry after "+new Date(budget.retryAt!).toISOString()+". Saved jobs remain available."});
         executionAttemptsAt.push(now);
       }
-      return tx.update(ecdatLabJobs).set({busy:true,lease,updatedAt:new Date(now),state:{...job.state,executionVersion:2,attempts:attempts+1,executionAttemptsAt}}).where(owned).returning();
+      return tx.update(ecdatLabJobs).set({busy:true,lease,updatedAt:new Date(now),state:{...job.state,activity:[...(job.state.activity??[]),{stage:input.stage,at:new Date(now).toISOString(),result:"started" as const,actor:ctx.user.id,approval:input.approve ? (input.stage==="plan"?"strategy" as const:input.stage==="patch"?"patch" as const:undefined):undefined}],executionVersion:2,attempts:attempts+1,executionAttemptsAt}}).where(owned).returning();
     });
     const state=structuredClone(claimed!.state);
     delete state.error;
     delete state.errorStep;
     try {
-      if (input.stage === "clone" || input.stage === "plan") {
+      {
         const detail=await getScanDetail(ctx.user.id,claimed!.scanKey);
         const finding=detail.findings.find(f=>f.findingKey===claimed!.findingKey);
         const strategy=detail.migrationStrategies.find(r=>r.findingKey===claimed!.findingKey);
         const planner=detail.migrationPlan.find(p=>p.findingKey===claimed!.findingKey && p.status==="In Progress");
         if (!finding || !strategy || strategy.kind==="monitor" || !planner) throw new LabFailure("Migration Planner", "Mark this finding In Progress in the Migration Planner before continuing the lab.");
-        state.strategy={target:strategy.target,rationale:strategy.rationale,validationGates:strategy.validationGates,source:"pqc-guidance",approved:false};
+        if(input.stage!=="clone" && input.stage!=="plan" && (!state.strategy?.approved || state.strategy.target!==strategy.target)) {
+          throw new LabFailure("Strategy changed","The approved target no longer matches the planner. Stop and review the saved plan.");
+        }
+        if(input.stage==="clone" || input.stage==="plan") state.strategy={target:strategy.target,rationale:strategy.rationale,validationGates:strategy.validationGates,source:"pqc-guidance",approved:false};
         if(input.stage==="plan" && input.strategyTarget!==strategy.target) throw new LabFailure("Strategy changed", "Review the current migration candidate and approve it again.");
       }
-      await executeStage(state,input.stage,input.allowAI===true,input.manual);
+      await executeStage(state,input.stage,input.stage==="recommend" && !input.manual && input.allowAI===true && !ruleForJob(state),input.manual);
     }
     catch(error){
       // Do not return provider diagnostics, paths, credentials or SQL.
@@ -151,6 +154,7 @@ export const labRouter=router({
       if(input.stage==="clone"){delete state.baseline;delete state.source;delete state.manifest;}
       if(input.stage==="patch"){state.approved=false;delete state.diff;}
     }
+    state.activity=[...(state.activity??[]),{stage:input.stage,at:new Date().toISOString(),result:state.error?"failed":"completed",actor:ctx.user.id}];
     const [saved]=await db.update(ecdatLabJobs).set({state,busy:false,lease:null,updatedAt:new Date()}).where(and(owned,eq(ecdatLabJobs.lease,lease))).returning();
     if(!saved)throw new TRPCError({code:"CONFLICT",message:"Lab action expired. Reload the job."});
     return safeJob(saved);
