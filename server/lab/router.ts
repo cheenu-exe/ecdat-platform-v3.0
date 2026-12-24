@@ -46,12 +46,19 @@ async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manua
           const manifest=JSON.parse(await readSource(s,"package.json"));
           state.manifest=JSON.stringify({dependencies:manifest.dependencies,devDependencies:manifest.devDependencies,engines:manifest.engines}).slice(0,5000);
         }
-        if (state.strategy) state.migrationTasks=compileMigrationTasks({
-          path:state.targetPath,
-          source:state.source,
-          manifest:state.manifest,
-          strategy:state.strategy,
-        });
+        if (state.strategy) {
+          const relatedSources=await Promise.all(state.baseline.files.filter(path=>path!==state.targetPath).map(async path=>({
+            path,
+            source:await readSource(s,path),
+          })));
+          state.migrationTasks=compileMigrationTasks({
+            path:state.targetPath,
+            source:state.source,
+            manifest:state.manifest,
+            strategy:state.strategy,
+            relatedSources,
+          });
+        }
       });break;
     case "plan":
       if (!state.baseline || !state.strategy) throw new LabFailure("Strategy", "A reproduced baseline and a saved Migration Planner strategy are required.");
