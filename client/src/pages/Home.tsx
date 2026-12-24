@@ -21,7 +21,8 @@ export default function Home() {
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [scanError, setScanError] = useState("");
   const [showNewScan, setShowNewScan] = useState(false);
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, loading: authLoading, user } = useAuth();
+  const diagnostics = trpc.system.diagnostics.useQuery(undefined, { enabled:false, retry:false });
   const active = useActiveEcdatScan();
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
@@ -84,6 +85,15 @@ export default function Home() {
   const topFindings = [...active.findings].sort((a, b) => (priority[a.riskLevel] ?? 4) - (priority[b.riskLevel] ?? 4)).slice(0, 6);
   return <div className="ecdat-home">
     <div className="ecdat-page-actions"><EcdatHeader eyebrow="Workspace" title="Command Center" description="Review your active assessment and saved scans." /><Button data-tour="home-new-scan" onClick={() => setShowNewScan(true)}><Plus className="h-4 w-4" />New scan</Button></div>
+    {user?.role === "admin" && <details className="ecdat-panel mb-4 p-4">
+      <summary className="cursor-pointer">Service health</summary>
+      <p className="my-2 text-sm">Checks table access and provider connectivity. No AI generation or sandbox job runs.</p>
+      <Button size="sm" disabled={diagnostics.isFetching} onClick={()=>void diagnostics.refetch()}>{diagnostics.isFetching?"Checking…":"Check services"}</Button>
+      {diagnostics.isError ? <p role="alert">Service check failed. Retry after refreshing your session.</p> : diagnostics.data && <div className="mt-3 flex flex-wrap gap-3 text-sm">
+        {Object.entries(diagnostics.data).map(([name,status])=><span key={name} className="capitalize">{name} · {String(status)}</span>)}
+        <time>{new Date(diagnostics.dataUpdatedAt).toLocaleTimeString()}</time>
+      </div>}
+    </details>}
     <section className="ecdat-panel" data-tour="home-metrics">
       <div className="ecdat-panel-heading"><div className="min-w-0"><h2 className="truncate">{active.displayName}</h2><span className="ecdat-label">{active.usingSavedScan ? (active.isDemo ? "Saved demonstration · not a live scan" : "Saved repository assessment") : "No assessment yet — start a scan"}</span></div><Button variant="outline" size="sm" onClick={() => setLocation("/inventory")}>Inventory <ArrowRight /></Button></div>
       <div className="ecdat-metric-strip">{metrics.map(metric => <button key={metric.label} className="ecdat-metric" onClick={() => setLocation(metric.path)}><span>{metric.label}</span><strong data-risk={metric.tone}>{active.usingSavedScan ? metric.value : "—"}</strong></button>)}</div>
