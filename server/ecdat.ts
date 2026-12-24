@@ -1,6 +1,7 @@
+import { readinessPercent } from "../shared/readiness";
 import { decodeMigrationPlan, resolveMigrationPlan, migrationPlanPrefix, moscaAssumptionKeys, type MigrationPlanStatus } from "../shared/migrationPlan";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, inArray, like } from "drizzle-orm";
+import { and, desc, eq, inArray, like, sql } from "drizzle-orm";
 import {
   ecdatAssumptions,
   ecdatFindings,
@@ -51,7 +52,7 @@ export async function createScenarioRun(userId: number, scenarioId: ScenarioId, 
       scanKey,
       userId,
       displayName: scenario.displayName,
-      repositoryUrl: repositoryUrl?.trim() || scenario.repositoryPlaceholder,
+      repositoryUrl: scenario.repositoryPlaceholder,
       scenario: scenario.id,
       status: "completed",
       totalAssets: scenario.totalAssets,
@@ -102,11 +103,6 @@ function buildRepositoryWaves(findings: SeedFinding[]): SeedWave[] {
   ];
 }
 
-function repositoryReadiness(findings: SeedFinding[]) {
-  const quantumCount = findings.filter(finding => finding.quantumVulnerable).length;
-  const highClassicalCount = findings.filter(finding => finding.classicalRisk === "High").length;
-  return Math.max(0, Math.min(100, 100 - quantumCount * 17 - highClassicalCount * 9));
-}
 
 export async function createRepositoryStaticScan(
   userId: number,
@@ -136,7 +132,7 @@ export async function createRepositoryStaticScan(
       criticalCount: metrics.criticalCount,
       quantumVulnerableCount: metrics.quantumVulnerableCount,
       hndlCount: metrics.hndlCount,
-      quantumReadiness: outcome.readinessApplicable ? repositoryReadiness(analysis.findings) : 0,
+      quantumReadiness: outcome.readinessApplicable ? (readinessPercent(analysis.findings.length, metrics.quantumVulnerableCount) ?? 0) : 0,
     });
     if (analysis.findings.length) await tx.insert(ecdatFindings).values(analysis.findings.map(finding => ({ ...finding, scanKey })));
     if (recommendations.length) await tx.insert(ecdatRecommendations).values(recommendations.map(recommendation => ({ ...recommendation, scanKey, status: "open" as const })));
@@ -164,7 +160,14 @@ export async function createRepositoryStaticScan(
 
 export async function listUserScans(userId: number) {
   const db = await requiredDb();
-  return db.select().from(ecdatScans).where(eq(ecdatScans.userId, userId)).orderBy(desc(ecdatScans.createdAt));
+  const rows = await db.select({ scan: ecdatScans,
+    total: sql<number>`count(${ecdatFindings.findingKey})`.mapWith(Number),
+    flagged: sql<number>`count(*) filter (where ${ecdatFindings.quantumVulnerable})`.mapWith(Number),
+  }).from(ecdatScans).leftJoin(ecdatFindings, eq(ecdatScans.scanKey, ecdatFindings.scanKey))
+    .where(eq(ecdatScans.userId, userId)).groupBy(ecdatScans.id)
+    .orderBy(desc(ecdatScans.createdAt));
+  return rows.map(({ scan, total, flagged }) => scan.scenario === "repository-static"
+    ? { ...scan, quantumReadiness: readinessPercent(total, flagged) ?? 0 } : scan);
 }
 
 export async function getScanDetail(userId: number, scanKey: string) {
@@ -218,7 +221,7 @@ export async function getScanDetail(userId: number, scanKey: string) {
   const resolvedRecommendations = generated.map(item => byKey.get(item.findingKey) ?? item);
   const migrationStrategies = buildFindingMigrationStrategies(evaluatedFindings, resolvedRecommendations);
   const migrationPlan = resolveMigrationPlan(resolvedRecommendations.map(item => item.findingKey), decodeMigrationPlan(assumptions), scan.createdAt);
-  return { scan: { ...scan, ...evaluatedMetrics }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan, migrationStrategies, recommendations: resolvedRecommendations, relationships, waves, blastRadius, derivedWaves, userConfigured };
+  return { scan: { ...scan, ...evaluatedMetrics, quantumReadiness: scan.scenario === "repository-static" ? (readinessPercent(evaluatedFindings.length, evaluatedMetrics.quantumVulnerableCount) ?? 0) : scan.quantumReadiness }, findings: evaluatedFindings, assumptions: assumptions.filter(row => !row.assumptionKey.startsWith(migrationPlanPrefix)), migrationPlan, migrationStrategies, recommendations: resolvedRecommendations, relationships, waves, blastRadius, derivedWaves, userConfigured };
 }
 
 export async function saveMoscaAssumptions(
