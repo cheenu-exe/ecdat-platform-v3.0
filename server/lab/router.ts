@@ -13,7 +13,7 @@ import { getScanDetail } from "../ecdat";
 import { parsePublicGitHubRepository } from "../scanners/repositoryScanner";
 import { allowedPatchPath } from "./patchPolicy";
 import { manualProposalSchema, prepareProposal, ruleForJob, type ManualProposal } from "./proposal";
-import { compileMigrationTasks } from "./compiler";
+import { compileMigrationTasks, hasBlockingMigrationTasks } from "./compiler";
 import { readSource, replayPatch, scanCopy, validateCopy, withSandbox } from "./sandbox";
 import { LabFailure } from "./failure";
 import { LAB_DRAFT_LIMIT, LAB_EXECUTION_LIMIT, LAB_WINDOW_MS, recentExecutionAttempts, executionBudget, countsAsExecution } from "./quota";
@@ -32,7 +32,7 @@ async function dbRequired(user:User) {
   if (!db) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Database unavailable."});
   return db;
 }
-const safeJob = (job:typeof ecdatLabJobs.$inferSelect) => ({id:job.id,busy:job.busy && Date.now()-job.updatedAt.getTime()<300_000,updatedAt:job.updatedAt.toISOString(),interrupted:job.busy && Date.now()-job.updatedAt.getTime()>=300_000,state:job.state,deterministicAvailable:Boolean(ruleForJob(job.state))});
+const safeJob = (job:typeof ecdatLabJobs.$inferSelect) => ({id:job.id,busy:job.busy && Date.now()-job.updatedAt.getTime()<300_000,updatedAt:job.updatedAt.toISOString(),interrupted:job.busy && Date.now()-job.updatedAt.getTime()>=300_000,state:job.state,deterministicAvailable:Boolean(ruleForJob(job.state)) && !hasBlockingMigrationTasks(job.state.migrationTasks??[])});
 async function executeStage(state:LabRecord,stage:LabStage,allowAI = false,manual?:ManualProposal) {
   switch(stage) {
     case "clone":
