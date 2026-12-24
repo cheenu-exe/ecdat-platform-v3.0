@@ -40,14 +40,12 @@ export const systemRouter = router({
         return "readable";
       } catch { return "unavailable"; }
     };
-    const key = process.env.GEMINI_API_KEY?.trim();
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-    const [database, jobs, github, gemini] = await Promise.all([
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    const [database, jobs, github, openrouter] = await Promise.all([
       table(false), table(true), probe("https://api.github.com/", {"User-Agent":"ECDAT-service-check"}),
-      !key ? "unconfigured" : !/^gemini-[a-z0-9.-]+$/i.test(model) ? "invalid model" :
-        probe("https://generativelanguage.googleapis.com/v1beta/models/" + model, {"x-goog-api-key":key}),
+      !key ? "unconfigured" : probe("https://openrouter.ai/api/v1/key", {Authorization:"Bearer "+key}),
     ]);
-    return { database, jobs, github, gemini, lab: process.env.ECDAT_LAB_ENABLED === "true" ? "enabled" : "disabled" };
+    return { database, jobs, github, openrouter, lab: process.env.ECDAT_LAB_ENABLED === "true" ? "enabled" : "disabled" };
   }),
 
   notifyOwner: adminProcedure
