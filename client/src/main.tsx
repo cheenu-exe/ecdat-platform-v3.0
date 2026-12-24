@@ -7,7 +7,13 @@ import App from "./App";
 import { supabase } from "@/lib/supabase";
 import "./index.css";
 
-const queryClient = new QueryClient();
+function apiCode(error: unknown) {
+  return (error as { data?: { code?: string } } | null)?.data?.code;
+}
+const queryClient = new QueryClient({ defaultOptions: {
+  queries: { retry: (count,error) => count < 2 && !["UNAUTHORIZED","FORBIDDEN","BAD_REQUEST","NOT_FOUND","TOO_MANY_REQUESTS","PRECONDITION_FAILED"].includes(apiCode(error) ?? "") },
+  mutations: { retry:false },
+} });
 
 // Supabase synchronizes auth events across tabs. Reload on identity changes
 // so protected query data is never reused by another signed-in account.
@@ -32,14 +38,18 @@ supabase?.auth.onAuthStateChange((event, session) => {
 queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.query.state.error;
-    console.error("[API Query Error]", error);
+    if (apiCode(error)==="UNAUTHORIZED" && JSON.stringify(event.query.queryKey[0]) !== '["auth","me"]') {
+      void queryClient.invalidateQueries({queryKey:[["auth","me"]]});
+    }
+    console.error("[API Query Error]", apiCode(error) ?? "NETWORK");
   }
 });
 
 queryClient.getMutationCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.mutation.state.error;
-    console.error("[API Mutation Error]", error);
+    if (apiCode(error)==="UNAUTHORIZED") void queryClient.invalidateQueries({queryKey:[["auth","me"]]});
+    console.error("[API Mutation Error]", apiCode(error) ?? "NETWORK");
   }
 });
 
