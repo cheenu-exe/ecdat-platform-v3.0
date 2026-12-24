@@ -84,7 +84,7 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
           {!!state?.activity?.length && <details><summary className="cursor-pointer">Activity history</summary>
             <ol>{state.activity.map((event,i)=><li className="py-1" key={i}>{new Date(event.at).toLocaleString()} · {event.stage} {event.result}{event.approval && " · "+event.approval+" approved"}</li>)}</ol>
           </details>}
-        </div>
+        </div>}
       </nav>
       <main className="min-w-0 space-y-4">
         <section className="ecdat-panel">
