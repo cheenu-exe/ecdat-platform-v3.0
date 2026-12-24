@@ -23,7 +23,7 @@ export async function invokeGeminiAnalyst(system: string, messages: CopilotMessa
   return value;
 }
 
-async function generateLabJson(model:string,key:string,system:string,messages:CopilotMessage[],fetcher:typeof fetch) {
+async function generateLabJson(model:string,key:string,system:string,messages:CopilotMessage[],fetcher:typeof fetch, allowDiscovery=true):Promise<string> {
   const fields=["before","after","rationale","caveats"];
   const request={
     systemInstruction:{parts:[{text:system}]},
@@ -40,6 +40,10 @@ async function generateLabJson(model:string,key:string,system:string,messages:Co
   } catch { throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Gemini generation timed out or could not connect. Retry later."}); }
   if(!response.ok){
     const status=response.status;
+    if(status===404 && allowDiscovery) {
+      const replacement=await availableFlashModel(model,key,fetcher);
+      if(replacement) return generateLabJson(replacement,key,system,messages,fetcher,false);
+    }
     const detail=status===429?"Generation quota reached. Wait before retrying.":
       status===401||status===403?"Check project permissions and API key restrictions.":
       status===404?"The configured model is unavailable for generation.":
@@ -57,4 +61,19 @@ async function generateLabJson(model:string,key:string,system:string,messages:Co
     if(fields.every(k=>typeof result[k]==="string")) return text;
   } catch {}
   throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Gemini returned invalid structured output. No edit was accepted."});
+}
+
+async function availableFlashModel(model:string,key:string,fetcher:typeof fetch):Promise<string|undefined> {
+  try {
+    const response=await fetcher("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",{
+      headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(6000),redirect:"error"
+    });
+    if(!response.ok) return;
+    const {models}=await response.json();
+    if(!Array.isArray(models)) return;
+    const names:string[]=models.filter(m=>m?.supportedGenerationMethods?.includes("generateContent"))
+      .map(m=>String(m.name).replace(/^models\//,""))
+      .filter(name=>name!==model && /^gemini-(?:\d+(?:\.\d+)?-)?flash(?:-lite)?(?:-latest)?$/.test(name));
+    return names.includes("gemini-flash-latest")?"gemini-flash-latest":names.sort((a,b)=>b.localeCompare(a,"en",{numeric:true}))[0];
+  }catch{return;}
 }
