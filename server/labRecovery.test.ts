@@ -1,3 +1,4 @@
+import {reviewReason} from "../shared/labEligibility";
 import { expect, test, vi } from "vitest";
 import type { LabRecord } from "../shared/remediationEngine";
 import { invokeGeminiAnalyst } from "./_core/gemini";
@@ -71,4 +72,14 @@ test("unavailable model uses one listed Flash generation model",async()=>{
     expect(urls[2]).toMatch(/gemini-flash-latest:generateContent$/);
     expect(JSON.parse(value)).toEqual(patch);
   }finally{vi.unstubAllEnvs();}
+});
+
+test("repository configuration is reviewable without being classified as a demo",()=>{
+ const file={assetName:"nginx.conf",assetType:"Configuration file",quantumVulnerable:false};
+ const sha="a".repeat(40);
+ expect(reviewReason(false,file,sha)).toMatch(/Configuration review/);
+ expect(reviewReason(true,file,sha)).toMatch(/demonstration/);
+ const source={assetName:"src/main.go",assetType:"Source file",quantumVulnerable:true};
+ expect(reviewReason(false,source,sha)).toBeNull();
+ expect(reviewReason(false,source)).toMatch(/revision/);
 });
