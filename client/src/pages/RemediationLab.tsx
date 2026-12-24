@@ -1,3 +1,5 @@
+import { reviewReason } from "@shared/labEligibility";
+import { downloadText } from "@/lib/ecdatUi";
 import { LabVerificationEvidence } from "@/components/LabVerificationEvidence";
 import { ApprovalCheckbox } from "@/components/ApprovalCheckbox";
 import { DetailDisclosure } from "@/components/DetailDisclosure";
@@ -34,10 +36,12 @@ export default function RemediationLab() {
 
 function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useActiveEcdatScan>;finding:ReturnType<typeof useActiveEcdatScan>["findings"][number]}) {
   const ref={scanKey:workspace.scanKey!,findingKey:finding.findingKey};
-  const status=trpc.lab.status.useQuery();
+  const revision=workspace.detail.data?.assumptions.find(a=>a.assumptionKey==="repository-commit")?.value;
+  const reason=reviewReason(workspace.isDemo,finding,revision);
+  const status=trpc.lab.status.useQuery(undefined,{enabled:!reason});
   const generation=trpc.lab.checkGeneration.useMutation();
   const utils=trpc.useUtils();
-  const current=trpc.lab.current.useQuery(ref,{enabled:status.data?.enabled===true,refetchInterval:q=>q.state.data?.busy?2500:false});
+  const current=trpc.lab.current.useQuery(ref,{enabled:!reason && status.data?.enabled===true,refetchInterval:q=>q.state.data?.busy?2500:false});
   const [consent,setConsent]=useState(false);
   const [approve,setApprove]=useState(false);
   const [approvePlan,setApprovePlan]=useState(false);
@@ -67,14 +71,36 @@ function RemediationReview({workspace,finding}:{workspace:ReturnType<typeof useA
   const oldProposalError=next==="recommend" && (state?.errorStep==="No deterministic match" || state?.errorStep==="AI unavailable" || state?.error==="No valid single-file proposal was generated. Check the source and Gemini configuration.");
   const active=view??next??state?.stage??"select";
   const busy=Boolean(start.isPending||advance.isPending||job?.busy||markPlanned.isPending);
-  const supported=!workspace.isDemo&&finding.quantumVulnerable&&finding.assetType==="Source file";
+  const supported=!reason;
   const code=(text:string)=> <pre className="max-h-[440px] overflow-auto whitespace-pre-wrap break-all rounded-md border bg-black/20 p-3 text-xs font-mono">{text}</pre>;
   const summary=(label:string,value:string|number)=><div className="min-w-0"><p className="ecdat-label">{label}</p><p className="break-words text-sm font-medium">{value}</p></div>;
+  if(reason) {
+    const statusLabel=markPlanned.data?.find(p=>p.findingKey===finding.findingKey)?.status ?? planner?.status ?? "Discovered";
+    const plan=workspace.detail.data?.migrationStrategies.find(p=>p.findingKey===finding.findingKey);
+    const report={...ref,origin:workspace.isDemo?"demo":"repository",repository:workspace.detail.data?.scan.repositoryUrl,revision,finding,plan,status:statusLabel,execution:"Not run",reason};
+    return <div className="space-y-4 pb-12">
+      <div className="ecdat-page-actions"><EcdatHeader eyebrow="Remediation" title="Finding review" description={finding.algorithm}/>
+        <Button asChild variant="outline"><Link href={"/remediation-queue/"+ref.scanKey}>Back to queue</Link></Button>
+        <Button variant="outline" onClick={()=>downloadText("ecdat-review-"+finding.findingKey+".json",JSON.stringify(report,null,2),"application/json")}><Download/>Export evidence</Button></div>
+      <section className="ecdat-panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        {summary("Source",finding.assetName)}{summary("Risk",finding.riskLevel)}{summary("Assessment",workspace.isDemo?"Demonstration":"Repository scan")}{summary("Planner",statusLabel)}
+      </section>
+      <section className="ecdat-panel space-y-4 p-5">
+        <h2 className="font-semibold">Manual review required</h2>
+        <p className="text-sm">{reason}</p>
+        {summary("Location",finding.sourceLocation)}
+        <DetailDisclosure label="Source evidence">{finding.evidence}</DetailDisclosure>
+        {!workspace.isDemo && <><p className="text-sm">Planner updates track work only. They do not modify the repository or verify a fix.</p>
+          {statusLabel!=="In Progress" && !/complete|verified/i.test(statusLabel) && <Button disabled={markPlanned.isPending} onClick={()=>markPlanned.mutate({...ref,clear:false,status:"In Progress"})}>Mark in progress</Button>}
+          {markPlanned.error && <p role="alert">{markPlanned.error.message}</p>}</>}
+        <Button asChild variant="outline"><Link href="/history">Scan history</Link></Button>
+      </section>
+    </div>;
+  }
   const exportJob=()=>{if(!state)return;const url=URL.createObjectURL(new Blob([JSON.stringify({...state,source:undefined},null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="ecdat-remediation-"+finding.findingKey+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   return <div className="space-y-4 pb-12">
     <div className="ecdat-page-actions"><EcdatHeader eyebrow="Remediation" title="Remediation Lab" description="Isolated cryptographic migration and verification."/><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={"/remediation-queue/"+ref.scanKey}>Back to queue</Link></Button><Button variant="outline" disabled={!state} onClick={exportJob}><Download/> Export evidence</Button><Button variant={analyst?"default":"outline"} disabled={!status.data?.aiAvailable} title={!status.data?.aiAvailable?"Optional AI Analyst unavailable; the lab does not require it":undefined} onClick={()=>setAnalyst(!analyst)}><Sparkles/> AI Analyst</Button></div></div>
     <div className="ecdat-panel grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">{summary("Finding",finding.algorithm+" · "+finding.cryptoRole)}{summary("Source",finding.assetName)}{summary("Risk",finding.riskLevel)}{summary("Environment","Disposable sandbox")}</div>
-    {!supported&&<p className="ecdat-warning"><ShieldAlert className="h-4 w-4"/> Requires a quantum-vulnerable public repository source finding. Demo and manifest findings are unsupported.</p>}
     {status.isLoading?<p className="ecdat-label">Checking execution service…</p>:status.isError?<div className="ecdat-warning">Execution service check failed. <Button variant="outline" onClick={()=>void status.refetch()}>Retry</Button></div>:!status.data?.enabled?<p className="ecdat-warning">{status.data?.message}</p>:null}
     {current.isError&&<p className="ecdat-warning">Saved job could not be loaded. <Button variant="outline" onClick={()=>void current.refetch()}>Retry</Button></p>}
     <div className={`grid gap-4 lg:grid-cols-[210px_minmax(0,1fr)] ${analyst?"2xl:grid-cols-[210px_minmax(0,1fr)_340px]":""}`}>
