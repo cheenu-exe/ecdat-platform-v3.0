@@ -1,16 +1,8 @@
 import { z } from "zod";
 import type { LabPatch } from "../../shared/remediationEngine";
 
-export function safeLabPath(path: string) {
-  return path.length <= 240 && /^[a-zA-Z0-9_./-]+$/.test(path) && !path.startsWith("/") &&
-    path.split("/").every(part => part && part !== "." && part !== ".." && !part.startsWith(".")) &&
-    !/(^|\/)(node_modules|vendor|dist|build|coverage)(\/|$)/i.test(path);
-}
-
-export function allowedPatchPath(path: string) {
-  return safeLabPath(path) && /\.(?:ts|tsx|js|jsx|mjs|cjs|py|java|go|rs|cs|c|cpp|h|hpp)$/i.test(path) &&
-    !/(^|\/)(?:tests?|__tests__|specs?)(?:[./_-]|$)/i.test(path) && !/\.(?:test|spec)\./i.test(path) && !/(^|\/)(?:package-lock|pnpm-lock|yarn-lock|secrets?|credentials?|private[-_]key)(?:[./_-]|$)/i.test(path);
-}
+import { allowedPatchPath } from "../../shared/labEligibility";
+export { safeLabPath, allowedPatchPath } from "../../shared/labEligibility";
 const edit = z.object({ before: z.string().min(1).max(12000), after: z.string().max(18000), rationale: z.string().min(1).max(2000), caveats: z.string().max(2000) }).strict();
 
 export function parseLabPatch(raw: string, path: string, source: string): LabPatch {
