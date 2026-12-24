@@ -4,12 +4,19 @@ export type LabCommand = { label: string; exitCode: number | null; output: strin
 export type LabObservation = { findingKey: string; algorithm: string; path: string; risk: string; quantumVulnerable: boolean };
 export type LabScan = { files: string[]; findings: LabObservation[]; incomplete: boolean };
 export type LabPatch = { path: string; before: string; after: string; rationale: string; caveats: string };
+export type LabMigrationTask = {
+  id: string;
+  title: string;
+  detail: string;
+  status: "required" | "blocked" | "complete";
+  blocking: boolean;
+};
 export type LabRecord = {
   configurationReview?: boolean;
   verifiedBlob?: string;
   activity?: Array<{ stage: LabStage; at: string; result: "started" | "completed" | "failed"; approval?: "strategy" | "patch"; actor: number }>;
   repository: string; commit: string; targetPath: string; targetKey: string;
-  stage: LabStage; baseline?: LabScan; source?: string; manifest?: string;
+  stage: LabStage; baseline?: LabScan; source?: string; manifest?: string; migrationTasks?: LabMigrationTask[];
   strategy?: { target: string; rationale: string; validationGates: string[]; source: "pqc-guidance"; approved: boolean };
   patch?: LabPatch; patchSource?: "deterministic" | "manual" | "ai-fallback"; diff?: string; approved?: boolean; commands: LabCommand[];
   buildOk?: boolean; testsOk?: boolean; dependencyOk?: boolean; after?: LabScan;
